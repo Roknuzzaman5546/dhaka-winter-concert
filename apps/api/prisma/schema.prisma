@@ -42,6 +42,7 @@ enum PaymentStatus {
   PENDING
   SUCCEEDED
   FAILED
+  REFUND_PENDING
   REFUNDED
 }
 
@@ -208,6 +209,7 @@ model Payment {
   paymentRef     String        @unique @map("payment_ref")
   amountPoisha   Int           @map("amount_poisha")
   status         PaymentStatus @default(PENDING)
+  failureReason  String?       @map("failure_reason")
   gatewayPayload Json?         @map("gateway_payload")
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)

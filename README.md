@@ -111,6 +111,76 @@ skipped. Migration `0002_hold_pricing` adds `coupon_code` and
 `price_breakdown` to bookings, so a repeated idempotent request
 returns the same price.
 
+## Step 5 — payments
+
+`POST /payments` (JWT, only the booking owner) creates a PENDING
+payment for a HELD booking and returns a fake-gateway URL. Open the
+gateway URL in a browser. It is a plain page with four buttons:
+Succeed, Fail, Succeed + webhook twice, and Succeed + webhook
+after 9 minutes. Each button makes the server send the matching
+signed webhook to itself, as a real gateway would.
+
+`POST /webhooks/payment` verifies the webhook before touching any
+state: headers `X-Timestamp` and `X-Signature`, where the signature
+is hex HMAC-SHA256 of `{timestamp}.{raw body}` with the secret from
+`WEBHOOK_SECRET`. A bad signature or a timestamp more than 5 minutes
+from server time is rejected with 401 and changes nothing. Every
+verified event is stored in `webhook_events` under its unique
+`event_id` and never deleted; a repeat of the same event returns 200
+without re-processing anything.
+
+On a successful webhook, in one transaction, the booking goes
+HELD -> PAID, its seats HELD -> PAID, the payment goes
+PENDING -> SUCCEEDED, and a ticket job is queued on BullMQ (queue
+`tickets`). Ticket creation is idempotent — one ticket per booking
+seat, enforced by the UNIQUE on `tickets.booking_seat_id`. If the
+webhook amount does not match the booking's payable, the payment is
+marked FAILED with the reason `AMOUNT_MISMATCH` and the booking
+stays HELD, so an organizer can see why it did not confirm on
+`GET /bookings/:id`.
+
+Two decisions, in short. D3: if the webhook arrives after the hold
+expired (more than 8 minutes), and the seats are still free, the
+customer is confirmed on a new booking for the same seats and the
+old booking expires; if someone else bought any of the seats, the
+payment is marked `REFUND_PENDING` and nothing is confirmed. D4:
+payment and booking states are guarded in the service layer
+(`src/payments/payment-state.ts`) — a database CHECK constraint
+cannot enforce transitions, because it only sees the new row and
+not the old status.
+
+`POST /bookings/:id/cancel` (JWT, owner only) cancels some seats
+(body: `{"seats": ["H-1"]}`) or all of them (no body). Each seat
+refunds its net price at the tier for the time left until the event
+(90% at 72 hours or more, 50% at 24 hours or more, otherwise 0%),
+the service fee and VAT are not refunded, the seat goes back on
+sale at once, and the booking becomes PARTIALLY_REFUNDED or
+REFUNDED. A refunded seat's ticket is void. `GET /bookings/:id`
+(owner, or the organizer of the event — anyone else gets 404)
+shows the booking, its payments with failure reasons, its refunds,
+and, after a late payment, the new booking id.
+
+Tickets need Redis. The ticket worker runs inside the API process
+and also as its own process: `npm run start:worker`, or the
+`worker` service in `docker-compose.yml`. If `REDIS_URL` is not
+set, the API still starts — enqueueing is a no-op that logs a
+warning — but no tickets are issued until Redis is back.
+
+Run the tests from `apps/api`:
+
+```bash
+npm test                          # unit tests only (no database needed)
+DATABASE_URL=postgres://concert:concert@localhost:5433/concert \
+REDIS_URL=redis://localhost:6380 WEBHOOK_SECRET=test-webhook-secret \
+npm test -- payments.integration
+```
+
+The payments integration tests need a live Postgres with the seed
+applied and Redis running (TC-16 to TC-19). Without `DATABASE_URL`
+they are skipped. Migration `0003_payment_refund_pending` adds the
+`REFUND_PENDING` payment status and a `failure_reason` column on
+payments.
+
 ## Project layout
 
 - `apps/api` — NestJS API and worker
@@ -118,5 +188,6 @@ returns the same price.
 
 ## Status
 
-Work in progress. Steps 1–4 done: skeleton, database and seed,
-pricing engine, auth and seat holds. Next: payments.
+Work in progress. Steps 1–5 done: skeleton, database and seed,
+pricing engine, auth and seat holds, payments and tickets. Next:
+live seat map and UI.
