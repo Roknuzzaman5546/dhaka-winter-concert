@@ -1,0 +1,273 @@
+// Prisma schema for the Dhaka Winter Concert ticketing system.
+//
+// Money is always integer poisha: 1 BDT = 100 poisha. No floats anywhere.
+// Seat availability is derived, never stored: a seat is taken when it has
+// an active booking seat (status HELD or PAID, and for holds the booking
+// has not expired). The partial unique index that enforces this lives in
+// the SQL migration (prisma/migrations/0001_init/migration.sql) because
+// Prisma has no syntax for partial indexes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ORGANIZER
+}
+
+enum BookingStatus {
+  HELD
+  PAID
+  EXPIRED
+  CANCELLED
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum BookingSeatStatus {
+  HELD
+  PAID
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum PromotionType {
+  EARLY_BIRD
+  GROUP
+  COUPON
+}
+
+model Venue {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  address   String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  events Event[]
+
+  @@map("venues")
+}
+
+model Event {
+  id        String    @id @default(cuid())
+  venueId   String    @map("venue_id")
+  name      String
+  startsAt  DateTime  @map("starts_at") @db.Timestamptz(3)
+  endsAt    DateTime? @map("ends_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  venue      Venue            @relation(fields: [venueId], references: [id])
+  sections   Section[]
+  bookings   Booking[]
+  promotions Promotion[]
+  organizers OrganizerEvent[]
+
+  @@unique([venueId, name])
+  @@map("events")
+}
+
+model OrganizerEvent {
+  id          String @id @default(cuid())
+  organizerId String @map("organizer_id")
+  eventId     String @map("event_id")
+
+  organizer User  @relation(fields: [organizerId], references: [id])
+  event     Event @relation(fields: [eventId], references: [id])
+
+  @@unique([organizerId, eventId])
+  @@map("organizer_events")
+}
+
+model Section {
+  id          String   @id @default(cuid())
+  eventId     String   @map("event_id")
+  name        String
+  pricePoisha Int      @map("price_poisha")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  event Event  @relation(fields: [eventId], references: [id])
+  rows  Row[]
+  seats Seat[]
+
+  @@unique([eventId, name])
+  @@map("sections")
+}
+
+model Row {
+  id        String   @id @default(cuid())
+  sectionId String   @map("section_id")
+  name      String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  section Section @relation(fields: [sectionId], references: [id])
+  seats   Seat[]
+
+  @@unique([sectionId, name])
+  @@map("rows")
+}
+
+model Seat {
+  id        String   @id @default(cuid())
+  rowId     String   @map("row_id")
+  sectionId String   @map("section_id")
+  number    Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  row          Row           @relation(fields: [rowId], references: [id])
+  section      Section       @relation(fields: [sectionId], references: [id])
+  bookingSeats BookingSeat[]
+
+  @@unique([rowId, number])
+  @@index([sectionId])
+  @@map("seats")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  bookings        Booking[]
+  organizedEvents OrganizerEvent[]
+
+  @@map("users")
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  eventId        String        @map("event_id")
+  userId         String        @map("user_id")
+  status         BookingStatus @default(HELD)
+  payablePoisha  Int           @map("payable_poisha")
+  holdExpiresAt  DateTime?     @map("hold_expires_at") @db.Timestamptz(3)
+  idempotencyKey String        @map("idempotency_key")
+  paymentRef     String?       @unique @map("payment_ref")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  event    Event         @relation(fields: [eventId], references: [id])
+  user     User          @relation(fields: [userId], references: [id])
+  seats    BookingSeat[]
+  payments Payment[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([eventId])
+  @@index([userId])
+  @@map("bookings")
+}
+
+model BookingSeat {
+  id             String            @id @default(cuid())
+  bookingId      String            @map("booking_id")
+  seatId         String            @map("seat_id")
+  netPricePoisha Int               @map("net_price_poisha")
+  status         BookingSeatStatus @default(HELD)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  booking Booking  @relation(fields: [bookingId], references: [id])
+  seat    Seat     @relation(fields: [seatId], references: [id])
+  tickets Ticket[]
+  refunds Refund[]
+
+  @@index([bookingId])
+  @@index([seatId])
+  @@map("booking_seats")
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  bookingId      String        @map("booking_id")
+  paymentRef     String        @unique @map("payment_ref")
+  amountPoisha   Int           @map("amount_poisha")
+  status         PaymentStatus @default(PENDING)
+  gatewayPayload Json?         @map("gateway_payload")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
+  @@map("payments")
+}
+
+model WebhookEvent {
+  id         String   @id @default(cuid())
+  eventId    String   @unique @map("event_id")
+  type       String
+  payload    Json
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@map("webhook_events")
+}
+
+model Ticket {
+  id            String   @id @default(cuid())
+  bookingSeatId String   @unique @map("booking_seat_id")
+  code          String   @unique
+  issuedAt      DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+
+  bookingSeat BookingSeat @relation(fields: [bookingSeatId], references: [id])
+
+  @@map("tickets")
+}
+
+model Promotion {
+  id                String        @id @default(cuid())
+  key               String        @unique
+  eventId           String        @map("event_id")
+  code              String?       @unique
+  type              PromotionType
+  percent           Int
+  capPoisha         Int?          @map("cap_poisha")
+  minSubtotalPoisha Int?          @map("min_subtotal_poisha")
+  minSeats          Int?          @map("min_seats")
+  validFrom         DateTime?     @map("valid_from") @db.Timestamptz(3)
+  validTo           DateTime?     @map("valid_to") @db.Timestamptz(3)
+  appliesToSections String[]      @default([]) @map("applies_to_sections")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  event Event @relation(fields: [eventId], references: [id])
+
+  @@index([eventId])
+  @@map("promotions")
+}
+
+model Refund {
+  id            String   @id @default(cuid())
+  bookingSeatId String   @map("booking_seat_id")
+  amountPoisha  Int      @map("amount_poisha")
+  tier          String
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  bookingSeat BookingSeat @relation(fields: [bookingSeatId], references: [id])
+
+  @@index([bookingSeatId])
+  @@map("refunds")
+}
