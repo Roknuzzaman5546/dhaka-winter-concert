@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import * as bcrypt from "bcryptjs";
 
 // Seed for Appendix A: the Dhaka Winter Concert venue, event, sections,
 // rows, seats and promotions. Safe to run more than once — every write is
@@ -6,8 +7,7 @@ import { PrismaClient } from "@prisma/client";
 //
 // Run with: npm run db:seed   (needs DATABASE_URL, see .env.example)
 //
-// Test accounts (placeholder password hash, not a real credential —
-// proper auth and password hashing land with the auth step):
+// Test accounts, password "changeme", hashed with bcrypt at seed time:
 //   customer:  customer@example.com  / changeme
 //   organizer: organizer@example.com / changeme
 
@@ -120,24 +120,26 @@ async function main() {
     });
   }
 
+  const passwordHash = await bcrypt.hash("changeme", 10);
+
   const customer = await prisma.user.upsert({
     where: { email: "customer@example.com" },
-    update: {},
+    update: { passwordHash },
     create: {
       email: "customer@example.com",
       name: "Test Customer",
-      passwordHash: "placeholder-change-before-use",
+      passwordHash,
       role: "CUSTOMER",
     },
   });
 
   const organizer = await prisma.user.upsert({
     where: { email: "organizer@example.com" },
-    update: {},
+    update: { passwordHash },
     create: {
       email: "organizer@example.com",
       name: "Test Organizer",
-      passwordHash: "placeholder-change-before-use",
+      passwordHash,
       role: "ORGANIZER",
     },
   });

@@ -1,0 +1,16 @@
+import { Module } from "@nestjs/common";
+import { AuthModule } from "../auth/auth.module";
+import { CommonModule } from "../common/common.module";
+import { HoldsController } from "./holds.controller";
+import { HoldsService } from "./holds.service";
+
+@Module({
+  // HoldsService needs ClockService. CommonModule is global in the
+  // app, but this module must still declare it: a test module that
+  // imports only HoldsModule would otherwise fail to resolve it.
+  imports: [AuthModule, CommonModule],
+  controllers: [HoldsController],
+  providers: [HoldsService],
+  exports: [HoldsService],
+})
+export class HoldsModule {}

@@ -167,6 +167,8 @@ model Booking {
   holdExpiresAt  DateTime?     @map("hold_expires_at") @db.Timestamptz(3)
   idempotencyKey String        @map("idempotency_key")
   paymentRef     String?       @unique @map("payment_ref")
+  couponCode     String?       @map("coupon_code")
+  priceBreakdown Json?         @map("price_breakdown")
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
