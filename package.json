@@ -1,0 +1,1 @@
+{"name": "dhaka-winter-concert", "private": true, "version": "0.1.0", "workspaces": ["apps/*"], "scripts": {"dev:api": "npm run start:dev --workspace=api", "dev:web": "npm run dev --workspace=web", "test": "npm test --workspace=api"}}
