@@ -3,6 +3,7 @@ import type { BookingStatus } from "@prisma/client";
 import { ClockService } from "../common/clock.service";
 import { refundForSeat } from "../pricing/pricing";
 import { PrismaService } from "../prisma/prisma.service";
+import { SeatEventsService } from "../seats/seat-events.service";
 
 export interface BookingSeatView {
   label: string;
@@ -14,6 +15,7 @@ export interface BookingSeatView {
 export interface BookingView {
   bookingId: string;
   eventId: string;
+  eventName: string;
   status: string;
   seats: BookingSeatView[];
   payablePoisha: number;
@@ -43,12 +45,28 @@ export class BookingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
+    private readonly seatEvents: SeatEventsService,
   ) {}
+
+  async listMyBookings(userId: string): Promise<BookingView[]> {
+    const bookings = await this.prisma.booking.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: 20,
+      include: {
+        event: true,
+        seats: { include: { seat: { include: { row: true } }, tickets: true, refunds: true } },
+        payments: true,
+      },
+    });
+    return Promise.all(bookings.map((booking) => this.formatBooking(booking)));
+  }
 
   async getBooking(userId: string, role: string, bookingId: string): Promise<BookingView> {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
       include: {
+        event: true,
         seats: { include: { seat: { include: { row: true } }, tickets: true, refunds: true } },
         payments: true,
       },
@@ -66,7 +84,7 @@ export class BookingsService {
 
   async cancelBooking(userId: string, bookingId: string, seatLabels?: string[]): Promise<CancelResult> {
     const now = this.clock.now();
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
         include: {
@@ -139,12 +157,25 @@ export class BookingsService {
       await tx.booking.update({ where: { id: booking.id }, data: { status } });
       return { bookingId: booking.id, status, refunds, cancelledSeats };
     });
+    // After the commit, tell the live maps the seats are free again.
+    if (result.cancelledSeats.length > 0) {
+      const eventId = (await this.prisma.booking.findUnique({ where: { id: bookingId } }))?.eventId;
+      if (eventId) {
+        this.seatEvents.publish(
+          eventId,
+          result.cancelledSeats.map((label) => ({ label, status: "FREE" as const })),
+          this.clock.now(),
+        );
+      }
+    }
+    return result;
   }
 
   private async formatBooking(
     booking: {
       id: string;
       eventId: string;
+      event: { name: string };
       status: string;
       payablePoisha: number;
       holdExpiresAt: Date | null;
@@ -188,6 +219,7 @@ export class BookingsService {
     return {
       bookingId: booking.id,
       eventId: booking.eventId,
+      eventName: booking.event.name,
       status: booking.status,
       seats,
       payablePoisha: booking.payablePoisha,

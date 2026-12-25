@@ -8,6 +8,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { ClockService } from "../common/clock.service";
 import { PrismaService } from "../prisma/prisma.service";
+import { SeatEventsService } from "../seats/seat-events.service";
 import { TicketQueueService } from "../tickets/ticket-queue.service";
 import { classifyWebhook, type WebhookAction } from "./payment-state";
 import { verifyWebhookSignature } from "./webhook-signature";
@@ -60,6 +61,7 @@ export class WebhookService {
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
     private readonly ticketQueue: TicketQueueService,
+    private readonly seatEvents: SeatEventsService,
   ) {}
 
   private secret(): string {
@@ -111,6 +113,24 @@ export class WebhookService {
     // Redis comes back issues nothing twice.
     if (result.action === "CONFIRM" || result.action === "CONFIRM_REBOOK") {
       if (result.bookingId) await this.ticketQueue.enqueue(result.bookingId);
+    }
+    // After the commit, tell the live maps what happened to the seats.
+    if (result.bookingId && result.action !== "NOOP") {
+      const confirmed = await this.prisma.booking.findUnique({
+        where: { id: result.bookingId },
+        include: { seats: { include: { seat: { include: { row: true } } } } },
+      });
+      if (confirmed) {
+        const status = result.action === "REFUND_PENDING" ? "FREE" : "PAID";
+        this.seatEvents.publish(
+          confirmed.eventId,
+          confirmed.seats.map((bs) => ({
+            label: `${bs.seat.row.name}-${bs.seat.number}`,
+            status,
+          })),
+          this.clock.now(),
+        );
+      }
     }
     return result;
   }

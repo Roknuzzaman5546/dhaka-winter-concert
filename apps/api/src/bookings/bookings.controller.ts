@@ -6,6 +6,12 @@ import { BookingsService } from "./bookings.service";
 export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
 
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  listMine(@Req() req: { user: RequestUser }) {
+    return this.bookings.listMyBookings(req.user.id);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   get(@Req() req: { user: RequestUser }, @Param("id") id: string) {

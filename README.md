@@ -181,6 +181,44 @@ they are skipped. Migration `0003_payment_refund_pending` adds the
 `REFUND_PENDING` payment status and a `failure_reason` column on
 payments.
 
+## Step 6 — live seat map and UI
+
+Run everything with `docker compose up --build` and open
+http://localhost:3000. The web app is Next.js with Tailwind.
+
+Four screens: login, seat map, checkout / my bookings, and the
+organizer dashboard. Sign in as `customer@example.com` /
+`changeme` or `organizer@example.com` / `changeme`. The JWT lives
+in an httpOnly cookie set by the login route handler — never in
+localStorage. Only the active hold (`bookingId`, `holdExpiresAt`)
+is kept in localStorage, so the countdown survives a refresh.
+
+The seat map is mobile-first (360px, 44px tap targets, section
+filter first then row filter — D5), works with keyboard only, and
+shows each seat's state by letter as well as colour (free = number,
+held = H, sold = X, selected = check). Selecting up to 6 seats
+shows the full price breakdown from the price-preview endpoint
+(gross, early bird, discount, fee, VAT, payable). If a selected
+seat is taken by someone else, the map names that seat, drops it,
+and keeps the rest. The hold countdown runs on server time, and
+on expiry it says plainly the hold expired and the seats are free
+again.
+
+Live updates run over Socket.io. The browser joins the event's
+room with its JWT, and every seat change arrives as
+`seats-changed` with a sequence number and the changed seats.
+D6: if the browser sees a gap in the sequence numbers, or when
+it reconnects, it fetches the full snapshot again (with the
+current version) instead of trusting the partial updates.
+
+Manual checklist: sign in; hold 2 seats and check the countdown
+survives a refresh; open the same event in a second browser as
+the other account and take a seat there — it must show on the
+first map within about a second; pay through the gateway and
+check the ticket codes; cancel a booking and check the refund
+and that the seats go back on sale; as the organizer, check the
+dashboard (seats sold, revenue, email search, pagination).
+
 ## Project layout
 
 - `apps/api` — NestJS API and worker
@@ -188,6 +226,6 @@ payments.
 
 ## Status
 
-Work in progress. Steps 1–5 done: skeleton, database and seed,
-pricing engine, auth and seat holds, payments and tickets. Next:
-live seat map and UI.
+Work in progress. Steps 1–6 done: skeleton, database and seed,
+pricing engine, auth and seat holds, payments and tickets, live
+seat map and UI. Next: reports (200k bookings).

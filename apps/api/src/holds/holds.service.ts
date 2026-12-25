@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { ClockService } from "../common/clock.service";
 import { priceBooking, type PriceResult } from "../pricing/pricing";
 import { PrismaService } from "../prisma/prisma.service";
+import { SeatEventsService } from "../seats/seat-events.service";
 import { exceedsMaxSeats, findNewlyLonelySeats, MAX_SEATS_PER_BOOKING } from "./lonely-seat";
 
 export interface HoldViolation {
@@ -59,6 +60,7 @@ export class HoldsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly clock: ClockService,
+    private readonly seatEvents: SeatEventsService,
   ) {}
 
   async createHold(userId: string, dto: CreateHoldDto, idempotencyKey: string): Promise<HoldResponse> {
@@ -72,9 +74,12 @@ export class HoldsService {
     const now = this.clock.now();
     const labels = [...new Set((dto.seats ?? []).map((s) => s.trim().toUpperCase()))];
     const duplicates = (dto.seats ?? []).length - labels.length;
+    // Seats whose expired hold is freed by this request, so the live
+    // map can be told they are free again.
+    let freedLabels: string[] = [];
 
     try {
-      return await this.prisma.$transaction(
+      const hold = await this.prisma.$transaction(
         async (tx) => {
           const violations: HoldViolation[] = [];
           if (exceedsMaxSeats(labels.length)) {
@@ -167,6 +172,15 @@ export class HoldsService {
           // stopped: inside this locked transaction, flip expired
           // holds in these rows to EXPIRED so the partial unique
           // index no longer blocks the seats.
+          const expiredHeld = await tx.bookingSeat.findMany({
+            where: {
+              seatId: { in: lockedSeatIds },
+              status: "HELD",
+              booking: { status: "HELD", holdExpiresAt: { lte: now } },
+            },
+            include: { seat: { include: { row: true } } },
+          });
+          freedLabels = expiredHeld.map((bs) => labelOf(bs.seat.row.name, bs.seat.number));
           await tx.bookingSeat.updateMany({
             where: {
               seatId: { in: lockedSeatIds },
@@ -299,6 +313,18 @@ export class HoldsService {
         },
         { isolationLevel: "ReadCommitted" },
       );
+      // Only now, after the commit, tell the live maps: the new
+      // hold's seats are HELD, and any expired hold freed above is
+      // FREE again (a seat that was freed and re-held here ends HELD).
+      const held = new Set(hold.seats);
+      const changes = [
+        ...freedLabels
+          .filter((label) => !held.has(label))
+          .map((label) => ({ label, status: "FREE" as const })),
+        ...hold.seats.map((label) => ({ label, status: "HELD" as const })),
+      ];
+      this.seatEvents.publish(dto.eventId, changes, this.clock.now());
+      return hold;
     } catch (error) {
       if (error instanceof HoldValidationException || error instanceof HoldConflictException) {
         throw error;
