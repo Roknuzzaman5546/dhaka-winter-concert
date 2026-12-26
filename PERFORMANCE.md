@@ -47,13 +47,23 @@ GROUP BY 1 ORDER BY 1;
 
 **2. Seats sold per section**
 
+The first version joined `booking_seats` per seat, so the
+200,000-seat load-test event did 200,000 index lookups and took
+1,764 ms. It now aggregates the sold seats once and hash-joins
+that result instead (see `reports.service.ts`).
+
 ```sql
 SELECT s."name" AS "section",
-  COUNT(bs."id") FILTER (WHERE bs."status" = 'PAID')::int AS "seatsSold",
+  COALESCE(SUM(sold."sold"), 0)::int AS "seatsSold",
   COUNT(seat."id")::int AS "totalSeats"
 FROM "sections" s
 JOIN "seats" seat ON seat."section_id" = s."id"
-LEFT JOIN "booking_seats" bs ON bs."seat_id" = seat."id"
+LEFT JOIN (
+  SELECT bs."seat_id", COUNT(*)::int AS "sold"
+  FROM "booking_seats" bs
+  WHERE bs."status" = 'PAID'
+  GROUP BY bs."seat_id"
+) sold ON sold."seat_id" = seat."id"
 WHERE s."event_id" = '<load-test event id>'
 GROUP BY s."id", s."name" ORDER BY s."name";
 ```
@@ -119,32 +129,70 @@ and record the planning time, execution time and the scan the
 planner chose (expect a sequential scan on `bookings` for
 query 1).
 
+Measured 26 Dec 2026, first run (cold cache):
+
 | Query | Planning | Execution | Scan used |
 | ----- | -------- | --------- | --------- |
-| 1. Revenue per day | _to be filled_ | _to be filled_ | _to be filled_ |
-| 2. Seats per section | _to be filled_ | _to be filled_ | _to be filled_ |
-| 3. Booking list | _to be filled_ | _to be filled_ | _to be filled_ |
-| 4. Refunds per day | _to be filled_ | _to be filled_ | _to be filled_ |
+| 1. Revenue per day | 4.266 ms | 129.812 ms | Parallel Seq Scan on bookings |
+| 2. Seats per section | 10.566 ms | 1,764.612 ms | Index Scan on seats, Index Scan on booking_seats, Seq Scan on sections |
+| 3. Booking list | 0.923 ms | 183.307 ms | Parallel Seq Scan on bookings |
+| 4. Refunds per day | 2.863 ms | 107.656 ms | Seq Scan on booking_seats and refunds, Index Scan on bookings_pkey |
+
+Query 2 missed the 300 ms target by a long way: it probed
+`booking_seats` once per seat, and the load-test event has
+200,158 seats. That is why the query was rewritten (see above)
+to aggregate first. A second run right after, with the cache
+warm and the indexes still dropped, gave 161.562 ms (query 1),
+1,384.980 ms (query 2, old form), 45.112 ms (query 3) and
+91.797 ms (query 4) — the gap between the two runs is cache,
+not the indexes.
 
 ### After — with the indexes
 
+Do not use `npx prisma migrate deploy` here: the migration is
+already recorded as applied, so deploy says "No pending
+migrations" and does not re-create indexes that were dropped by
+hand. Re-create them with the same statements as migration
+`0004_report_indexes`:
+
 ```bash
-docker compose exec api npx prisma migrate deploy
+docker compose exec db psql -U concert -d concert -c "CREATE INDEX IF NOT EXISTS \"bookings_event_id_status_created_at_idx\" ON \"bookings\" (\"event_id\", \"status\", \"created_at\");"
+docker compose exec db psql -U concert -d concert -c "CREATE INDEX IF NOT EXISTS \"booking_seats_status_seat_id_idx\" ON \"booking_seats\" (\"status\", \"seat_id\");"
+docker compose exec db psql -U concert -d concert -c "CREATE INDEX IF NOT EXISTS \"refunds_created_at_idx\" ON \"refunds\" (\"created_at\");"
 ```
 
-Run the same four queries again and record them here.
+Run the same four queries again and record them here. Query 2
+must be measured in its new form (aggregate first) — the old
+form is gone from the code.
+
+Measured 26 Dec 2026, with the indexes re-created and the
+query-2 rewrite in place (new load-test event, same 200,000
+bookings):
 
 | Query | Planning | Execution | Scan used |
 | ----- | -------- | --------- | --------- |
-| 1. Revenue per day | _to be filled_ | _to be filled_ | _to be filled_ |
-| 2. Seats per section | _to be filled_ | _to be filled_ | _to be filled_ |
-| 3. Booking list | _to be filled_ | _to be filled_ | _to be filled_ |
-| 4. Refunds per day | _to be filled_ | _to be filled_ | _to be filled_ |
+| 1. Revenue per day | 6.351 ms | 157.784 ms | Parallel Seq Scan on bookings |
+| 2. Seats per section (new form) | 13.337 ms | 488.720 ms | Parallel Seq Scan on seats, Seq Scan on sections |
+| 3. Booking list | 0.936 ms | 40.385 ms | Parallel Seq Scan on bookings |
+| 4. Refunds per day | 4.317 ms | 233.898 ms | Seq Scan on booking_seats and refunds, Index Scan on bookings_pkey |
+
+Query 2 is still over the 300 ms target on the synthetic
+200,000-seat event, even after the rewrite (1,764 ms -> 489 ms)
+and the indexes. The planner still scans all 200,158 seats:
+the event itself is the whole table, so no index makes it
+selective. The real venue has 158 seats, where the same query
+is a few milliseconds. Queries 1, 3 and 4 are inside the target
+on the same dataset.
 
 The endpoint target is under 300 ms per report endpoint on the
-200k dataset. If query 1 is still over that after the indexes,
-the next step is a daily summary table refreshed on payment —
-not a bigger scan — but that is not built yet.
+200k dataset. Queries 1, 3 and 4 are inside it; query 2 is not
+on the synthetic event (489 ms after the rewrite, 1,764 ms
+before it), because the event holds 200,158 seats and the query
+must scan them all. On the real 158-seat venue it is a few
+milliseconds. If a query is still over that after the indexes
+and the rewrite, the next step is a daily summary table
+refreshed on payment — not a bigger scan — but that is not
+built yet.
 
 ## Indexes added (migration 0004)
 
