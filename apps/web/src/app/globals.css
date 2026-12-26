@@ -2,19 +2,190 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #f8fafc;
-  color: #0f172a;
+/*
+ * Visual system: deep navy surfaces, slate neutrals, one warm
+ * amber accent. The accent marks the things that need attention
+ * — links, the selected seat, the header rule — and nothing else,
+ * so the pages stay calm. Seat states are still told by letter
+ * as well as colour (free = number, held = H, sold = X,
+ * selected = check); colour is never the only signal.
+ */
+:root {
+  --navy: #14213d;
+  --navy-deep: #0e1830;
+  --navy-soft: #e8ecf3;
+  --accent: #d97706;
+  --accent-strong: #b45309;
+  --accent-soft: #fef3c7;
+  --ink: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --surface: #ffffff;
+  --page: #f6f7f9;
 }
 
-a {
-  color: #1d4ed8;
+@layer base {
+  body {
+    background-color: var(--page);
+    color: var(--ink);
+  }
+
+  h1,
+  h2,
+  h3 {
+    color: var(--navy);
+    letter-spacing: -0.01em;
+  }
+
+  a {
+    color: var(--accent-strong);
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-  outline: 3px solid #2563eb;
-  outline-offset: 2px;
+@layer components {
+  /* Header: navy bar with a thin amber rule underneath. */
+  .site-header {
+    background-color: var(--navy-deep);
+    border-bottom: 3px solid var(--accent);
+    color: #fff;
+  }
+
+  .site-header a {
+    color: #fff;
+  }
+
+  /* Cards: white surface, soft border and shadow. */
+  .card {
+    background-color: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
+  }
+
+  .card-compact {
+    padding: 1rem;
+  }
+
+  /* Buttons. Primary is navy; the accent is reserved for
+   * highlights, not for every button. All are at least 44px
+   * tall, the same tap target as the seats. */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    background-color: var(--navy);
+    color: #fff;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .btn-primary:hover {
+    background-color: var(--navy-deep);
+    text-decoration: none;
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.5;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 0.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid #cbd5e1;
+    background-color: var(--surface);
+    color: var(--ink);
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .btn-secondary:hover {
+    background-color: #f1f5f9;
+    text-decoration: none;
+  }
+
+  .btn-secondary:disabled {
+    opacity: 0.5;
+  }
+
+  .btn-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 0.5rem;
+    padding: 0.75rem 1.25rem;
+    border: 1px solid #b91c1c;
+    background-color: var(--surface);
+    color: #991b1b;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .btn-danger:hover {
+    background-color: #fef2f2;
+    text-decoration: none;
+  }
+
+  .btn-danger:disabled {
+    opacity: 0.5;
+  }
+
+  /* Form fields. */
+  .field {
+    display: block;
+    min-height: 44px;
+    border-radius: 0.5rem;
+    border: 1px solid #94a3b8;
+    background-color: var(--surface);
+    padding: 0.5rem 0.75rem;
+    color: var(--ink);
+  }
+
+  /* Notices. The wording stays the same; only the frame changes. */
+  .alert {
+    border-radius: 0.5rem;
+    border: 1px solid;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .alert-error {
+    border-color: #fca5a5;
+    background-color: #fef2f2;
+    color: #991b1b;
+  }
+
+  .alert-warn {
+    border-color: #fcd34d;
+    background-color: #fffbeb;
+    color: #78350f;
+  }
+
+  .alert-info {
+    border-color: #93c5fd;
+    background-color: #eff6ff;
+    color: #1e3a8a;
+  }
 }

@@ -299,5 +299,45 @@ older than it by `(createdAt, id)`. Any page costs one index
 lookup plus 20 rows, no matter how deep the list goes. See
 `apps/api/src/seats/events.service.ts` (`dashboard`) and
 `apps/api/src/reports/reports.service.ts` (`bookingList`), and
-PERFORMANCE.md for the before/after numbers (to be filled from
-the PC run).
+PERFORMANCE.md for the measured before/after numbers.
+
+## D8 — Short-lived access tokens with a rotating refresh token
+
+**Decision.** Access tokens last 15 minutes. Login also issues
+a refresh token (32 random bytes, hex) valid 7 days, stored in
+`refresh_tokens` only as a SHA-256 hash — never the raw token.
+`POST /auth/refresh` swaps a valid refresh token for a new
+pair and revokes the old row, recording the replacement in
+`replaced_by_id`. Presenting a token that was already replaced
+by rotation is treated as theft: every refresh token of that
+user is revoked and the call returns 401. `POST /auth/logout`
+revokes one session by its refresh token, and needs no access
+token, so signing out works even after the 15-minute token has
+expired. The web app keeps both tokens in httpOnly cookies, never
+in JavaScript: it refreshes silently every 14 minutes, and on a
+401 it refreshes once and retries the request once. See
+`apps/api/src/auth/auth.service.ts` and
+`apps/api/prisma/migrations/0005_refresh_tokens/migration.sql`.
+
+**Alternatives.** Keep the 7-day access token (simple, but a
+stolen token works for a week with no way to revoke it short of
+changing `JWT_SECRET` for everyone — that was REVIEW.md 2).
+Store refresh tokens in the database unhashed (a database read
+would then be enough to sign in as anyone). Store them in
+localStorage (any script on the page could read them). Use a
+refresh token without rotation (a stolen one could be replayed
+forever, with no signal that it was copied).
+
+**Why this shape.** The hash means the database alone cannot
+mint a session. Rotation means a replay is visible: the first
+use of a copied token after the real owner rotated it trips
+the family revoke. The 14-minute silent refresh stays inside
+the 15-minute access lifetime, so a session that is open never
+notices the rotation, and a session that is idle simply gets a
+401 on its next request and signs in again.
+
+**What would change it.** A mobile app or a third-party client
+would need the refresh token outside a cookie, which would mean
+a different storage rule and a client id per token. A
+single-sign-on setup would replace this whole flow with the
+provider's tokens instead.

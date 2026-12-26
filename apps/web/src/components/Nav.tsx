@@ -24,20 +24,20 @@ export default function Nav() {
   }
 
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="site-header">
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" aria-label="Main">
-        <Link href="/" className="text-lg font-bold text-slate-900">
+        <Link href="/" className="text-lg font-bold text-white">
           Dhaka Winter Concert
         </Link>
         {me ? (
           <>
             <Link href="/bookings">My bookings</Link>
             {me.role === "ORGANIZER" && <Link href="/dashboard">Organizer dashboard</Link>}
-            <span className="ml-auto text-sm text-slate-600">{me.email}</span>
+            <span className="ml-auto text-sm text-slate-300">{me.email}</span>
             <button
               type="button"
               onClick={logout}
-              className="rounded border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100"
+              className="btn-secondary"
             >
               Sign out
             </button>

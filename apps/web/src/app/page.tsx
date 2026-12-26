@@ -23,7 +23,7 @@ export default function HomePage() {
     return (
       <div>
         <h1 className="text-2xl font-bold">Events</h1>
-        <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+        <p role="alert" className="mt-4 alert alert-error">
           {error}
         </p>
       </div>
@@ -54,14 +54,14 @@ export default function HomePage() {
       <div className="mt-4 flex flex-wrap gap-3">
         <Link
           href="/bookings"
-          className="rounded border border-slate-300 bg-white px-4 py-2 font-medium text-slate-800 hover:bg-slate-100"
+          className="btn-secondary"
         >
           My bookings
         </Link>
         {me?.role === "ORGANIZER" && (
           <Link
             href="/dashboard"
-            className="rounded border border-slate-300 bg-white px-4 py-2 font-medium text-slate-800 hover:bg-slate-100"
+            className="btn-secondary"
           >
             Organizer dashboard
           </Link>
@@ -69,7 +69,7 @@ export default function HomePage() {
       </div>
       <ul className="mt-6 space-y-4">
         {events.map((event) => (
-          <li key={event.id} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <li key={event.id} className="card">
             <h2 className="text-lg font-semibold text-slate-900">{event.name}</h2>
             <p className="mt-1 text-slate-700">
               {event.venueName} — {new Date(event.startsAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })}

@@ -185,7 +185,7 @@ export default function DashboardPage() {
             id="event-select"
             value={eventId}
             onChange={(e) => setEventId(e.target.value)}
-            className="mt-1 min-h-[44px] rounded border border-slate-400 bg-white px-3 py-2"
+            className="field mt-1"
           >
             {events.map((event) => (
               <option key={event.id} value={event.id}>
@@ -211,12 +211,12 @@ export default function DashboardPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="customer@example.com"
-              className="mt-1 min-h-[44px] rounded border border-slate-400 bg-white px-3 py-2"
+              className="field mt-1"
             />
           </div>
           <button
             type="submit"
-            className="min-h-[44px] rounded bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800"
+            className="btn-primary"
           >
             Search
           </button>
@@ -224,7 +224,7 @@ export default function DashboardPage() {
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+        <p role="alert" className="mt-4 alert alert-error">
           {error}
         </p>
       )}
@@ -234,17 +234,17 @@ export default function DashboardPage() {
       {data && (
         <>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="card">
               <p className="text-sm text-slate-600">Seats sold</p>
               <p className="text-2xl font-bold">
                 {data.seatsSold} / {data.totalSeats}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="card">
               <p className="text-sm text-slate-600">Revenue</p>
               <p className="text-2xl font-bold">{formatBdt(data.revenuePoisha)}</p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="card">
               <p className="text-sm text-slate-600">Bookings on this page</p>
               <p className="text-2xl font-bold">{data.bookings.length}</p>
             </div>
@@ -260,7 +260,7 @@ export default function DashboardPage() {
           {data.bookings.length > 0 && (
             <ul className="mt-4 space-y-3">
               {data.bookings.map((booking) => (
-                <li key={booking.bookingId} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                <li key={booking.bookingId} className="card card-compact">
                   <p className="font-medium text-slate-900">{booking.customerEmail}</p>
                   <p className="mt-1 text-slate-700">
                     {booking.seats.join(", ")} — {booking.status} — {formatBdt(booking.payablePoisha)}
@@ -277,7 +277,7 @@ export default function DashboardPage() {
               type="button"
               onClick={previousPage}
               disabled={cursors.length <= 1}
-              className="rounded border border-slate-300 bg-white px-4 py-2 font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+              className="btn-secondary disabled:opacity-50"
             >
               Previous page
             </button>
@@ -285,7 +285,7 @@ export default function DashboardPage() {
               type="button"
               onClick={nextPage}
               disabled={!cursor}
-              className="rounded border border-slate-300 bg-white px-4 py-2 font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+              className="btn-secondary disabled:opacity-50"
             >
               Next page
             </button>
@@ -312,7 +312,7 @@ export default function DashboardPage() {
                 type="date"
                 value={reportRange.from}
                 onChange={(e) => setReportRange({ ...reportRange, from: e.target.value })}
-                className="mt-1 min-h-[44px] rounded border border-slate-400 bg-white px-3 py-2"
+                className="field mt-1"
               />
             </div>
             <div>
@@ -324,7 +324,7 @@ export default function DashboardPage() {
                 type="date"
                 value={reportRange.to}
                 onChange={(e) => setReportRange({ ...reportRange, to: e.target.value })}
-                className="mt-1 min-h-[44px] rounded border border-slate-400 bg-white px-3 py-2"
+                className="field mt-1"
               />
             </div>
             <div>
@@ -335,7 +335,7 @@ export default function DashboardPage() {
                 id="report-status"
                 value={reportStatus}
                 onChange={(e) => setReportStatus(e.target.value)}
-                className="mt-1 min-h-[44px] rounded border border-slate-400 bg-white px-3 py-2"
+                className="field mt-1"
               >
                 <option value="">All statuses</option>
                 <option value="PAID">Paid</option>
@@ -356,19 +356,19 @@ export default function DashboardPage() {
                 value={reportQuery}
                 onChange={(e) => setReportQuery(e.target.value)}
                 placeholder="customer@example.com"
-                className="mt-1 min-h-[44px] rounded border border-slate-400 bg-white px-3 py-2"
+                className="field mt-1"
               />
             </div>
             <button
               type="submit"
-              className="min-h-[44px] rounded bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800"
+              className="btn-primary"
             >
               Load report
             </button>
           </form>
 
           {reportError && (
-            <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+            <p role="alert" className="mt-4 alert alert-error">
               {reportError}
             </p>
           )}
@@ -376,19 +376,19 @@ export default function DashboardPage() {
           {report && (
             <>
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="card">
                   <p className="text-sm text-slate-600">Revenue in range</p>
                   <p className="text-2xl font-bold">
                     {formatBdt(report.perDay.reduce((sum, day) => sum + day.revenuePoisha, 0))}
                   </p>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="card">
                   <p className="text-sm text-slate-600">Bookings in range</p>
                   <p className="text-2xl font-bold">
                     {report.perDay.reduce((sum, day) => sum + day.bookings, 0)}
                   </p>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="card">
                   <p className="text-sm text-slate-600">Refunds in range</p>
                   <p className="text-2xl font-bold">
                     {report.refunds.count} — {formatBdt(report.refunds.totalPoisha)}
@@ -398,7 +398,7 @@ export default function DashboardPage() {
 
               <h3 className="mt-8 text-base font-semibold">Revenue per day (Asia/Dhaka)</h3>
               <table className="mt-3 w-full border-collapse rounded-lg bg-white text-left shadow-sm">
-                <thead>
+                <thead className="bg-slate-50">
                   <tr className="border-b border-slate-200">
                     <th className="px-3 py-2">Day</th>
                     <th className="px-3 py-2">Bookings</th>
@@ -427,7 +427,7 @@ export default function DashboardPage() {
 
               <h3 className="mt-8 text-base font-semibold">Seats sold per section</h3>
               <table className="mt-3 w-full border-collapse rounded-lg bg-white text-left shadow-sm">
-                <thead>
+                <thead className="bg-slate-50">
                   <tr className="border-b border-slate-200">
                     <th className="px-3 py-2">Section</th>
                     <th className="px-3 py-2">Sold</th>
@@ -454,7 +454,7 @@ export default function DashboardPage() {
               {report.bookings.length > 0 && (
                 <ul className="mt-4 space-y-3">
                   {report.bookings.map((booking) => (
-                    <li key={booking.bookingId} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                    <li key={booking.bookingId} className="card card-compact">
                       <p className="font-medium text-slate-900">{booking.customerEmail}</p>
                       <p className="mt-1 text-slate-700">
                         {booking.seats.join(", ")} — {booking.status} — {formatBdt(booking.payablePoisha)}
@@ -471,7 +471,7 @@ export default function DashboardPage() {
                   type="button"
                   onClick={previousReportPage}
                   disabled={reportCursors.length <= 1}
-                  className="rounded border border-slate-300 bg-white px-4 py-2 font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                  className="btn-secondary disabled:opacity-50"
                 >
                   Previous page
                 </button>
@@ -479,7 +479,7 @@ export default function DashboardPage() {
                   type="button"
                   onClick={nextReportPage}
                   disabled={!reportCursor}
-                  className="rounded border border-slate-300 bg-white px-4 py-2 font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                  className="btn-secondary disabled:opacity-50"
                 >
                   Next page
                 </button>

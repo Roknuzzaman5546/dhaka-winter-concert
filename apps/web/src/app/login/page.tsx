@@ -28,7 +28,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="card mx-auto max-w-md p-6">
       <h1 className="text-2xl font-bold">Sign in</h1>
       <p className="mt-1 text-sm text-slate-600">Sign in to book seats for the Dhaka Winter Concert.</p>
       <form onSubmit={submit} className="mt-6 space-y-4">
@@ -43,7 +43,7 @@ export default function LoginPage() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-400 bg-white px-3 py-3 text-slate-900"
+            className="field mt-1 w-full"
           />
         </div>
         <div>
@@ -57,18 +57,18 @@ export default function LoginPage() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-400 bg-white px-3 py-3 text-slate-900"
+            className="field mt-1 w-full"
           />
         </div>
         {error && (
-          <p role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <p role="alert" className="alert alert-error text-sm">
             {error}
           </p>
         )}
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded bg-blue-700 px-4 py-3 font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+          className="btn-primary w-full"
         >
           {busy ? "Signing in…" : "Sign in"}
         </button>

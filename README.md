@@ -236,8 +236,12 @@ Four screens: login, seat map, checkout / my bookings, and the
 organizer dashboard. Sign in as `customer@example.com` /
 `changeme` or `organizer@example.com` / `changeme`. The JWT lives
 in an httpOnly cookie set by the login route handler — never in
-localStorage. Only the active hold (`bookingId`, `holdExpiresAt`)
-is kept in localStorage, so the countdown survives a refresh.
+localStorage. The access token lasts 15 minutes; a second
+httpOnly cookie holds the rotating refresh token, and the app
+refreshes silently every 14 minutes (or once, on a 401) so a
+long session is never interrupted. Only the active hold
+(`bookingId`, `holdExpiresAt`) is kept in localStorage, so the
+countdown survives a refresh.
 
 The seat map is mobile-first (360px, 44px tap targets, section
 filter first then row filter — D5), works with keyboard only, and
@@ -326,7 +330,7 @@ The integration tests need a live Postgres with the seed applied
 
 ## Step 8 — docs and CI
 
-`DECISIONS.md` (D1–D7, C1–C4), `ANSWERS.md` (Q1–Q7, Appendix B
+`DECISIONS.md` (D1–D8, C1–C4), `ANSWERS.md` (Q1–Q7, Appendix B
 bookings B1–B6), `REVIEW.md` (19 problems found by reading the
 code, serious first), `PERFORMANCE.md` (seed time measured,
 EXPLAIN tables to be filled from the PC run). GitHub Actions
@@ -341,8 +345,15 @@ Part E, closed in this step: `POST /holds` is rate-limited to
 (`apps/api/src/holds/hold-rate-limit.guard.ts`, unit-tested),
 returning 429 past the limit. The limit is in-memory per API
 instance; with several instances it would have to live in
-Redis. Still open from Part E: access tokens are valid for 7
-days with no refresh flow — see REVIEW.md 2.
+Redis. Access tokens now last 15 minutes, with a rotating
+refresh token (7 days, stored only as a SHA-256 hash in the
+`refresh_tokens` table, migration `0005_refresh_tokens`):
+`POST /auth/refresh` swaps it for a new pair and revokes the
+old one, reusing a rotated token revokes the whole family, and
+`POST /auth/logout` revokes it. The web app keeps both tokens
+in httpOnly cookies, refreshes silently every 14 minutes, and
+retries a 401 once after a refresh (see DECISIONS.md D8 and
+REVIEW.md 2).
 
 ## How to verify
 
@@ -396,9 +407,10 @@ refund and that the seats go back on sale.
 - Live browser checks still open: second-browser live update,
   reconnect, organizer dashboard reports, cancel/refund.
 - Known gaps, with the fix for each, are in REVIEW.md. The
-  biggest three: access tokens last 7 days (item 2), refunds
-  are recorded but never executed (item 4), and a ticket job
-  is lost if Redis is down when the payment confirms (item 5).
+  biggest two left: refunds are recorded but never executed
+  (item 4), and a ticket job is lost if Redis is down when the
+  payment confirms (item 5). The 7-day access token (item 2)
+  is fixed — see "Step 8" above.
 - Build time was not logged during the work, so no hours
   figure is given here rather than an invented one.
 

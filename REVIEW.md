@@ -71,6 +71,24 @@ the web app would need to refresh silently — so it is listed
 here instead of done in this step. At minimum, shorten the
 expiry and say so in the README.
 
+**Status: fixed.** Access tokens now last 15 minutes
+(`apps/api/src/auth/auth.module.ts`, `signOptions:
+{ expiresIn: "15m" }`). Login issues a refresh token (32
+random bytes, hex) valid 7 days, stored only as a SHA-256 hash
+in `refresh_tokens` (migration `0005_refresh_tokens`). `POST
+/auth/refresh` rotates it — the old row is revoked with
+`replaced_by_id` pointing at the new row — and reusing a
+rotated token revokes every token of that user. `POST
+/auth/logout` revokes that one session by its refresh token
+and needs no access token, so signing out works even after the
+15-minute token has expired. The web app keeps both tokens in
+httpOnly cookies, refreshes silently every 14 minutes, and
+retries a 401 once after a refresh. See DECISIONS.md D8.
+Tests in `apps/api/src/auth/refresh-token.spec.ts` (7 tests:
+login issues a 15-minute token and stores only the hash,
+rotation, reuse revoking the family, expired and unknown
+tokens, logout of one session, logout with an unknown token).
+
 ## 3. Secrets fall back to publicly known defaults
 
 **Where.** `apps/api/src/auth/auth.module.ts`

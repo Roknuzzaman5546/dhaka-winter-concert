@@ -248,7 +248,7 @@ export default function SeatMapPage() {
     return (
       <div>
         <h1 className="text-2xl font-bold">Seat map</h1>
-        <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+        <p role="alert" className="mt-4 alert alert-error">
           {error || "Could not load the seat map."}
         </p>
       </div>
@@ -272,7 +272,7 @@ export default function SeatMapPage() {
       </p>
 
       {reconnecting && (
-        <p role="status" className="mt-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+        <p role="status" className="mt-4 alert alert-warn">
           Reconnecting… live seat updates are paused. The map will refresh when the connection comes back.
         </p>
       )}
@@ -283,12 +283,12 @@ export default function SeatMapPage() {
       )}
 
       {notice && (
-        <p role="alert" className="mt-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+        <p role="alert" className="mt-4 alert alert-warn">
           {notice}
         </p>
       )}
       {violations.length > 0 && (
-        <div role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+        <div role="alert" className="mt-4 alert alert-error">
           <p className="font-medium">These seats could not be held:</p>
           <ul className="mt-1 list-disc pl-5">
             {violations.map((v, i) => (
@@ -301,7 +301,7 @@ export default function SeatMapPage() {
         </div>
       )}
       {takenSeats.length > 0 && (
-        <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+        <p role="alert" className="mt-4 alert alert-error">
           Already taken: {takenSeats.join(", ")}.
         </p>
       )}
@@ -318,7 +318,7 @@ export default function SeatMapPage() {
               setSectionFilter(e.target.value);
               setRowFilter("ALL");
             }}
-            className="mt-1 min-h-[44px] rounded border border-slate-400 bg-white px-3 py-2"
+            className="field mt-1"
           >
             <option value="ALL">All sections</option>
             {sections.map((s) => (
@@ -336,7 +336,7 @@ export default function SeatMapPage() {
             id="row-filter"
             value={rowFilter}
             onChange={(e) => setRowFilter(e.target.value)}
-            className="mt-1 min-h-[44px] rounded border border-slate-400 bg-white px-3 py-2"
+            className="field mt-1"
           >
             <option value="ALL">All rows</option>
             {rowNames.map((r) => (
@@ -362,7 +362,7 @@ export default function SeatMapPage() {
           Sold
         </span>
         <span>
-          <span className="inline-block min-h-[24px] min-w-[24px] rounded border border-blue-800 bg-blue-700 text-center text-white">✓</span>{" "}
+          <span className="inline-block min-h-[24px] min-w-[24px] rounded border border-amber-700 bg-amber-600 text-center text-white">✓</span>{" "}
           Selected
         </span>
       </div>
@@ -405,12 +405,12 @@ export default function SeatMapPage() {
                             onKeyDown={(e) => onSeatKeyDown(e, row.name, index)}
                             className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded border px-2 py-2 text-sm font-medium ${
                               isSelected
-                                ? "border-blue-800 bg-blue-700 text-white"
+                                ? "border-amber-700 bg-amber-600 text-white"
                                 : seat.status === "PAID"
                                   ? "border-slate-500 bg-slate-300 text-slate-600"
                                   : seat.status === "HELD"
                                     ? "border-amber-600 bg-amber-100 text-amber-900"
-                                    : "border-slate-400 bg-white text-slate-900 hover:bg-slate-100"
+                                    : "border-slate-400 bg-white text-slate-900 hover:border-amber-600 hover:bg-amber-50"
                             }`}
                           >
                             {seatMark(seat.status, seat.heldByMe, isSelected) || seat.number}
@@ -426,7 +426,7 @@ export default function SeatMapPage() {
           {visibleSections.length === 0 && <p className="text-slate-600">No seats match this filter.</p>}
         </div>
 
-        <aside className="mt-6 w-full shrink-0 rounded-lg border border-slate-200 bg-white p-5 shadow-sm lg:mt-0 lg:w-80" aria-label="Your selection">
+        <aside className="card mt-6 w-full shrink-0 lg:mt-0 lg:w-80" aria-label="Your selection">
           <h2 className="text-lg font-semibold">Your selection</h2>
           {selected.length === 0 ? (
             <p className="mt-2 text-slate-600">No seats selected yet. Tap a seat on the map to add it.</p>
@@ -446,12 +446,12 @@ export default function SeatMapPage() {
                     value={coupon}
                     onChange={(e) => setCoupon(e.target.value.toUpperCase())}
                     placeholder="STAGE15"
-                    className="min-h-[44px] w-full rounded border border-slate-400 bg-white px-3 py-2"
+                    className="field w-full"
                   />
                   <button
                     type="button"
                     onClick={() => setAppliedCoupon(coupon.trim())}
-                    className="min-h-[44px] rounded border border-slate-300 bg-white px-3 py-2 font-medium text-slate-800 hover:bg-slate-100"
+                    className="btn-secondary"
                   >
                     Apply
                   </button>
@@ -460,7 +460,7 @@ export default function SeatMapPage() {
               </div>
               {previewLoading && <p className="mt-4 text-slate-600">Working out the price…</p>}
               {previewError && (
-                <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">
+                <p role="alert" className="mt-4 alert alert-error text-sm">
                   {previewError}
                 </p>
               )}
@@ -500,7 +500,7 @@ export default function SeatMapPage() {
                 type="button"
                 onClick={holdSeats}
                 disabled={holding || selected.length === 0}
-                className="mt-5 w-full rounded bg-blue-700 px-4 py-3 font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+                className="btn-primary mt-5 w-full"
               >
                 {holding ? "Holding seats…" : `Hold ${selected.length} seat${selected.length > 1 ? "s" : ""}`}
               </button>

@@ -168,7 +168,7 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
     return (
       <div>
         <h1 className="text-2xl font-bold">Booking</h1>
-        <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+        <p role="alert" className="mt-4 alert alert-error">
           {error || "This booking could not be found."}
         </p>
         <Link href="/bookings" className="mt-4 inline-block">
@@ -189,19 +189,19 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
       </p>
 
       {notice && (
-        <p role="alert" className="mt-4 rounded border border-blue-300 bg-blue-50 px-3 py-2 text-blue-900">
+        <p role="alert" className="mt-4 alert alert-info">
           {notice}
         </p>
       )}
 
       {isHeld && !showExpired && remainingMs !== null && (
-        <p role="timer" className="mt-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
+        <p role="timer" className="mt-4 alert alert-warn">
           Your hold ends in {formatCountdown(remainingMs)}. Pay before then or the seats go back on sale.
         </p>
       )}
 
       {isHeld && showExpired && (
-        <div role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+        <div role="alert" className="mt-4 alert alert-error">
           <p className="font-medium">Your hold has expired.</p>
           <p className="mt-1">
             The seats are free again, so this booking can no longer be paid. Please pick your seats again from the
@@ -214,13 +214,13 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
       )}
 
       {booking.rebookedAsBookingId && (
-        <p className="mt-4 rounded border border-blue-300 bg-blue-50 px-3 py-2 text-blue-900">
+        <p className="mt-4 alert alert-info">
           Your late payment was confirmed on a new booking:{" "}
           <Link href={`/bookings/${booking.rebookedAsBookingId}`}>{booking.rebookedAsBookingId}</Link>
         </p>
       )}
 
-      <div className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="card mt-6">
         <h2 className="text-lg font-semibold">Seats</h2>
         <ul className="mt-2 space-y-2">
           {booking.seats.map((seat) => (
@@ -240,7 +240,7 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
       </div>
 
       {booking.payments.length > 0 && (
-        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="card mt-6">
           <h2 className="text-lg font-semibold">Payments</h2>
           <ul className="mt-2 space-y-2">
             {booking.payments.map((payment) => (
@@ -258,7 +258,7 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
       )}
 
       {booking.refunds.length > 0 && (
-        <div className="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="card mt-6">
           <h2 className="text-lg font-semibold">Refunds</h2>
           <ul className="mt-2 space-y-2">
             {booking.refunds.map((refund, i) => (
@@ -276,7 +276,7 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
             type="button"
             onClick={pay}
             disabled={paying}
-            className="rounded bg-blue-700 px-5 py-3 font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+            className="btn-primary"
           >
             {paying ? "Starting payment…" : `Pay ${formatBdt(booking.payablePoisha)}`}
           </button>
@@ -286,7 +286,7 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
             type="button"
             onClick={cancelAll}
             disabled={cancelling}
-            className="rounded border border-red-700 bg-white px-5 py-3 font-medium text-red-800 hover:bg-red-50 disabled:opacity-50"
+            className="btn-danger"
           >
             {cancelling ? "Cancelling…" : "Cancel booking"}
           </button>
@@ -294,7 +294,7 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
         <button
           type="button"
           onClick={() => load()}
-          className="rounded border border-slate-300 bg-white px-5 py-3 font-medium text-slate-800 hover:bg-slate-100"
+          className="btn-secondary"
         >
           Refresh status
         </button>
@@ -304,7 +304,7 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
       </div>
 
       {gatewayUrl && (
-        <p className="mt-4 rounded border border-blue-300 bg-blue-50 px-3 py-2 text-blue-900">
+        <p className="mt-4 alert alert-info">
           The payment page opened in a new tab. If it did not open,{" "}
           <a href={gatewayUrl} target="_blank" rel="noopener noreferrer">
             open the payment page here

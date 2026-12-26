@@ -9,9 +9,35 @@ import { NextRequest, NextResponse } from "next/server";
 const API_URL =
   process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
+const ACCESS_TOKEN_MAX_AGE = 15 * 60; // 15 minutes, same as the API
+const REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60; // 7 days, same as the API
+
+function setAuthCookies(response: NextResponse, accessToken: string, refreshToken: string) {
+  response.cookies.set("token", accessToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: ACCESS_TOKEN_MAX_AGE,
+  });
+  // httpOnly, so browser JavaScript can never read the refresh
+  // token; only this proxy sends it on to the API.
+  response.cookies.set("refresh_token", refreshToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: REFRESH_TOKEN_MAX_AGE,
+  });
+}
+
+function clearAuthCookies(response: NextResponse) {
+  response.cookies.set("token", "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
+  response.cookies.set("refresh_token", "", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 0 });
+}
+
 async function proxy(request: NextRequest, path: string[], method: string) {
   const url = new URL(request.url);
-  const target = `${API_URL}/${path.join("/")}${url.search}`;
+  const joined = path.join("/");
+  const target = `${API_URL}/${joined}${url.search}`;
   const token = cookies().get("token")?.value;
 
   const headers: Record<string, string> = {};
@@ -25,6 +51,28 @@ async function proxy(request: NextRequest, path: string[], method: string) {
   if (method !== "GET" && method !== "HEAD") {
     const text = await request.text();
     if (text) body = text;
+  }
+
+  // The refresh and logout calls carry the refresh token in the
+  // body, but the browser never holds it: it lives in the
+  // httpOnly `refresh_token` cookie, so this proxy reads it out
+  // and puts it in the request to the API. It never goes in a
+  // URL or a log.
+  if ((joined === "auth/refresh" || joined === "auth/logout") && method === "POST") {
+    const refreshToken = cookies().get("refresh_token")?.value;
+    if (refreshToken) {
+      let parsed: Record<string, unknown> = {};
+      if (typeof body === "string" && body.length > 0) {
+        try {
+          parsed = JSON.parse(body) as Record<string, unknown>;
+        } catch {
+          parsed = {};
+        }
+      }
+      if (typeof parsed.refreshToken !== "string") parsed.refreshToken = refreshToken;
+      body = JSON.stringify(parsed);
+      headers["content-type"] = "application/json";
+    }
   }
 
   let upstream: Response;
@@ -44,19 +92,31 @@ async function proxy(request: NextRequest, path: string[], method: string) {
     }
   }
 
+  // Login and refresh return a fresh token pair. Strip the
+  // refresh token from the body before it reaches the browser —
+  // browser JavaScript must never see it — and store both tokens
+  // as httpOnly cookies on the response that is actually sent.
+  if ((joined === "auth/login" || joined === "auth/refresh") && upstream.ok && data && typeof data === "object") {
+    const pair = data as { accessToken?: unknown; refreshToken?: unknown };
+    if (typeof pair.accessToken === "string" && typeof pair.refreshToken === "string") {
+      // Capture the values first: `pair` is the same object as
+      // `data`, so deleting the refresh token below would also
+      // clear it from `pair` and the cookie would be set empty.
+      const accessToken = pair.accessToken;
+      const refreshToken = pair.refreshToken;
+      delete (data as { refreshToken?: unknown }).refreshToken;
+      const response = NextResponse.json(data, { status: upstream.status });
+      setAuthCookies(response, accessToken, refreshToken);
+      return response;
+    }
+  }
+
   const response = NextResponse.json(data, { status: upstream.status });
 
-  // Login: store the access token in an httpOnly cookie.
-  if (path.join("/") === "auth/login" && upstream.ok && data && typeof data === "object") {
-    const accessToken = (data as { accessToken?: unknown }).accessToken;
-    if (typeof accessToken === "string" && accessToken.length > 0) {
-      response.cookies.set("token", accessToken, {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 7 * 24 * 60 * 60,
-      });
-    }
+  // Logout: the session is over either way, so clear both
+  // cookies even if the API call failed.
+  if (joined === "auth/logout") {
+    clearAuthCookies(response);
   }
   return response;
 }

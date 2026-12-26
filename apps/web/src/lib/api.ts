@@ -18,18 +18,56 @@ function apiErrorMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
+// One refresh call shared by every request that 401s at the same
+// time, so a burst of expired requests does not rotate the token
+// several times over. The promise clears itself once it settles.
+let refreshInFlight: Promise<boolean> | null = null;
+
+function tryRefresh(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch("/api/auth/refresh", { method: "POST" })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+function redirectToLogin() {
+  if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+    window.location.href = "/login";
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit & { headers?: Record<string, string> } = {},
 ): Promise<T> {
-  const res = await fetch(path.startsWith("/") ? path : `/${path}`, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers ?? {}) },
-  });
-  if (res.status === 401) {
-    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
-      window.location.href = "/login";
+  const url = path.startsWith("/") ? path : `/${path}`;
+  const headers = { "Content-Type": "application/json", ...(options.headers ?? {}) };
+
+  async function doFetch(): Promise<Response> {
+    return fetch(url, { ...options, headers });
+  }
+
+  let res = await doFetch();
+
+  // The access token lives 15 minutes. On a 401, refresh once
+  // and retry the same request once — never more, so a broken
+  // refresh cannot loop. Login and refresh themselves never
+  // retry: a wrong password or a dead refresh token means the
+  // user has to sign in again.
+  const isAuthCall = url.startsWith("/api/auth/login") || url.startsWith("/api/auth/refresh");
+  if (res.status === 401 && !isAuthCall) {
+    if (await tryRefresh()) {
+      res = await doFetch();
     }
+  }
+
+  if (res.status === 401) {
+    redirectToLogin();
     throw new ApiError(401, null, "You need to sign in first.");
   }
   let body: unknown = null;

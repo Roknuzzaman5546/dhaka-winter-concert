@@ -20,7 +20,7 @@ export default function MyBookingsPage() {
     return (
       <div>
         <h1 className="text-2xl font-bold">My bookings</h1>
-        <p role="alert" className="mt-4 rounded border border-red-300 bg-red-50 px-3 py-2 text-red-800">
+        <p role="alert" className="mt-4 alert alert-error">
           {error}
         </p>
       </div>
@@ -55,7 +55,7 @@ export default function MyBookingsPage() {
         {bookings.map((booking) => {
           const failed = booking.payments.find((p) => p.status === "FAILED");
           return (
-            <li key={booking.bookingId} className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <li key={booking.bookingId} className="card">
               <h2 className="text-lg font-semibold text-slate-900">
                 <Link href={`/bookings/${booking.bookingId}`}>{booking.eventName}</Link>
               </h2>

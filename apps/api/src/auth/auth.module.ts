@@ -10,7 +10,10 @@ import { JwtAuthGuard } from "./jwt-auth.guard";
       // Set JWT_SECRET in the environment. The fallback only exists
       // so local development works before .env is filled in.
       secret: process.env.JWT_SECRET || "dev-secret",
-      signOptions: { expiresIn: "7d" },
+      // Access tokens live 15 minutes. The default here is the
+      // same value AuthService passes when it signs; a long
+      // session is kept alive by rotating refresh tokens instead.
+      signOptions: { expiresIn: "15m" },
     }),
   ],
   controllers: [AuthController],
