@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The postinstall script regenerates the Prisma client when the
+      # schema is present; run it explicitly as well so a skipped
+      # postinstall cannot leave a stale client behind.
+      - run: npm run db:generate --workspace=api
+
+      - run: npm run build --workspace=api
+
+      # Unit tests only. The integration suites (holds, payments,
+      # reports) need a live Postgres, so they skip without
+      # DATABASE_URL — that is expected, and the run still passes.
+      # They are verified on the PC with a real database; see README.
+      - run: npm test --workspace=api
+
+      - run: npx tsc --noEmit --workspace=web
+      - run: npm run build --workspace=web

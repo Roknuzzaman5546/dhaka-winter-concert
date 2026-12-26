@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, Headers, Post, Req, UseGuards } from "@nestjs/common";
 import { JwtAuthGuard, type RequestUser } from "../auth/jwt-auth.guard";
+import { HoldRateLimitGuard } from "./hold-rate-limit.guard";
 import { HoldsService, type CreateHoldDto } from "./holds.service";
 
 @Controller("holds")
@@ -7,7 +8,9 @@ export class HoldsController {
   constructor(private readonly holds: HoldsService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  // JwtAuthGuard runs first and puts the user on the request; the
+  // rate limit counts that user's attempts (30 a minute).
+  @UseGuards(JwtAuthGuard, HoldRateLimitGuard)
   create(
     @Req() req: { user: RequestUser },
     @Body() body: CreateHoldDto,

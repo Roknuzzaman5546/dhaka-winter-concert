@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { CommonModule } from "../common/common.module";
 import { SeatsModule } from "../seats/seats.module";
+import { HoldRateLimitGuard } from "./hold-rate-limit.guard";
 import { HoldsController } from "./holds.controller";
 import { HoldsService } from "./holds.service";
 
@@ -11,7 +12,7 @@ import { HoldsService } from "./holds.service";
   // imports only HoldsModule would otherwise fail to resolve it.
   imports: [AuthModule, CommonModule, SeatsModule],
   controllers: [HoldsController],
-  providers: [HoldsService],
+  providers: [HoldsService, HoldRateLimitGuard],
   exports: [HoldsService],
 })
 export class HoldsModule {}

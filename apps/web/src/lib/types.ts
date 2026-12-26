@@ -88,6 +88,29 @@ export type DashboardData = {
   nextCursor: string | null;
 };
 
+export type ReportDay = { date: string; bookings: number; revenuePoisha: number };
+export type ReportSection = {
+  section: string;
+  seatsSold: number;
+  totalSeats: number;
+  occupancyPercent: number;
+};
+export type ReportRefunds = {
+  count: number;
+  totalPoisha: number;
+  perDay: { date: string; count: number; totalPoisha: number }[];
+};
+export type ReportData = {
+  eventId: string;
+  from: string;
+  to: string;
+  perDay: ReportDay[];
+  perSection: ReportSection[];
+  refunds: ReportRefunds;
+  bookings: DashboardBooking[];
+  nextCursor: string | null;
+};
+
 export function failureReasonText(reason: string | null | undefined): string {
   switch (reason) {
     case "AMOUNT_MISMATCH":

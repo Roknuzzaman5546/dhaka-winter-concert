@@ -94,6 +94,26 @@ describe("priceBooking", () => {
     expect(r.payableBdt).toBe(4444);
   });
 
+  it("coupon with no minimum subtotal still applies", () => {
+    const noMinimum = PROMOTIONS.map((p) =>
+      p.key === "P3" ? { ...p, minSubtotalPoisha: null } : p,
+    );
+    const r = priceBooking(Z, noMinimum, "STAGE15", new Date("2026-12-31T23:59:59+06:00"));
+    expect(r.discountPoisha).toBe(60000);
+    expect(r.discountKey).toBe("P3");
+    expect(r.payableBdt).toBe(4184);
+  });
+
+  it("group discount with no minimum seats still applies", () => {
+    const noMinimum = PROMOTIONS.map((p) =>
+      p.key === "P2" ? { ...p, minSeats: null } : p,
+    );
+    const r = priceBooking(Z, noMinimum, null, new Date("2027-01-01T00:00:00+06:00"));
+    expect(r.discountPoisha).toBe(40800);
+    expect(r.discountKey).toBe("P2");
+    expect(r.payableBdt).toBe(5050);
+  });
+
   it("TC-12: net prices of the TC-08 booking", () => {
     const r = priceBooking(X, PROMOTIONS, "STAGE15", new Date("2026-12-31T23:59:59+06:00"));
     expect(r.netPricesPoisha).toEqual([181783, 181784, 103011, 103011, 103011]);

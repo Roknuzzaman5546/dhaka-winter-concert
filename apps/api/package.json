@@ -39,7 +39,9 @@
     "start:dev": "ts-node --transpile-only src/main.ts",
     "start:worker": "node dist/worker.js",
     "worker": "ts-node --transpile-only src/worker.ts",
-    "test": "jest"
+    "test": "jest",
+    "postinstall": "node -e \"if (require('fs').existsSync('prisma/schema.prisma')) { require('child_process').execSync('npx prisma generate', { stdio: 'inherit' }); } else { console.log('no prisma schema yet, skipping generate'); }\"",
+    "seed:big": "ts-node --transpile-only prisma/seed-big.ts"
   },
   "version": "0.1.0",
   "jest": {

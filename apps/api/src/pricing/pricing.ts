@@ -84,7 +84,10 @@ export function priceBooking(
   // Step 3: one booking discount, the larger one; on a tie pick P2.
   const group = promotions.find((p) => p.type === "GROUP");
   let groupPoisha = 0;
-  if (group && group.minSeats !== null && seats.length >= group.minSeats) {
+  // A null minimum means no minimum: the promotion applies to any
+  // booking. (Requiring a non-null minimum here meant a promotion
+  // with no minimum set could never apply at all.)
+  if (group && (group.minSeats === null || seats.length >= group.minSeats)) {
     groupPoisha = percentOf(subtotalPoisha, group.percent);
   }
 
@@ -95,8 +98,8 @@ export function priceBooking(
     );
     if (
       couponPromo &&
-      couponPromo.minSubtotalPoisha !== null &&
-      subtotalPoisha >= couponPromo.minSubtotalPoisha &&
+      (couponPromo.minSubtotalPoisha === null ||
+        subtotalPoisha >= couponPromo.minSubtotalPoisha) &&
       at < (couponPromo.validTo ?? COUPON_END)
     ) {
       couponPoisha = percentOf(subtotalPoisha, couponPromo.percent);

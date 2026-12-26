@@ -181,6 +181,9 @@ model Booking {
   @@unique([userId, idempotencyKey])
   @@index([eventId])
   @@index([userId])
+  // The report queries filter by event + status and group or order
+  // by createdAt, so one composite index serves all of them.
+  @@index([eventId, status, createdAt])
   @@map("bookings")
 }
 
@@ -200,6 +203,8 @@ model BookingSeat {
 
   @@index([bookingId])
   @@index([seatId])
+  // Seats-sold per section filters on status and joins on seat.
+  @@index([status, seatId])
   @@map("booking_seats")
 }
 
@@ -273,5 +278,7 @@ model Refund {
   bookingSeat BookingSeat @relation(fields: [bookingSeatId], references: [id])
 
   @@index([bookingSeatId])
+  // Refunds per day group by createdAt.
+  @@index([createdAt])
   @@map("refunds")
 }

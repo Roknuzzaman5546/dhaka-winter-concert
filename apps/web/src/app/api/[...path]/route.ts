@@ -1,7 +1,13 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+// Server-only address of the API. Inside Docker this must be the
+// compose service name (http://api:3001): localhost here means the
+// web container itself, so the public browser address
+// (http://localhost:3001) would never connect. The browser-side
+// code keeps using NEXT_PUBLIC_API_URL, where localhost is right.
+const API_URL =
+  process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 async function proxy(request: NextRequest, path: string[], method: string) {
   const url = new URL(request.url);

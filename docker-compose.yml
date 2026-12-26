@@ -57,7 +57,11 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
     environment:
+      # Browser-side (socket, gateway links): localhost is the user's PC.
       NEXT_PUBLIC_API_URL: http://localhost:3001
+      # Server-side (the /api proxy runs inside this container):
+      # localhost would mean this container, so use the api service.
+      API_URL: http://api:3001
     ports:
       - "3000:3000"
     depends_on:

@@ -15,6 +15,40 @@ docker compose up --build
 - API: http://localhost:3001
 - API health: http://localhost:3001/health
 
+Set `JWT_SECRET` and `WEBHOOK_SECRET` in `.env` to long random
+values before running anything shared. The code falls back to
+`dev-secret` / `dev-webhook-secret` when they are missing —
+that is only for local development, and it is listed in
+REVIEW.md 3 because a deployment without them would sign
+tokens and webhooks with secrets anyone can read in this repo.
+
+## Architecture
+
+```
+browser (Next.js, :3000)
+  |  /api proxy (server-side, API_URL=http://api:3001)
+  |  Socket.io (browser-side, NEXT_PUBLIC_API_URL=http://localhost:3001)
+API (NestJS, :3001) ── Postgres :5432 (host :5433)
+  |                    Redis :6379 (host :6380)
+  +-- worker (same image, node dist/worker.js)
+```
+
+The API owns holds, pricing, payments, tickets and reports.
+The worker only issues tickets from the BullMQ `tickets`
+queue. The web app is a thin client: it never talks to the
+database, and the JWT lives in an httpOnly cookie, never in
+localStorage. All time rules read the server clock
+(`ClockService`); the browser clock is never trusted.
+
+Trade-offs, in short: correctness before scale. Holds lock the
+whole row and re-check inside the transaction (D1) instead of
+relying on `SERIALIZABLE` retries; the webhook is idempotent
+instead of at-most-once; reports are aggregate queries with
+keyset pagination instead of cached summaries. The price is
+that live updates are in-process (one API instance) and the
+report endpoint does four sequential queries — both are listed
+in REVIEW.md with the fix for each.
+
 ## Test accounts
 
 Seeded by `npm run db:seed` (see "Step 2 — database" below).
@@ -114,30 +148,41 @@ returns the same price.
 ## Step 5 — payments
 
 `POST /payments` (JWT, only the booking owner) creates a PENDING
-payment for a HELD booking and returns a fake-gateway URL. Open the
-gateway URL in a browser. It is a plain page with four buttons:
-Succeed, Fail, Succeed + webhook twice, and Succeed + webhook
-after 9 minutes. Each button makes the server send the matching
-signed webhook to itself, as a real gateway would.
+payment for a HELD booking and returns a fake-gateway URL:
+
+```bash
+curl -X POST http://localhost:3001/payments \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"bookingId": "<booking id>"}'
+# -> {"paymentRef": "PAY-...", "amountPoisha": 722000, "gatewayUrl": "/gateway/PAY-..."}
+```
+
+Open the gateway URL in a browser. It is a plain page with four
+buttons: Succeed, Fail, Succeed + webhook twice, and Succeed +
+webhook after 9 minutes. Each button makes the server send the
+matching signed webhook to itself, as a real gateway would.
 
 `POST /webhooks/payment` verifies the webhook before touching any
 state: headers `X-Timestamp` and `X-Signature`, where the signature
 is hex HMAC-SHA256 of `{timestamp}.{raw body}` with the secret from
 `WEBHOOK_SECRET`. A bad signature or a timestamp more than 5 minutes
-from server time is rejected with 401 and changes nothing. Every
-verified event is stored in `webhook_events` under its unique
-`event_id` and never deleted; a repeat of the same event returns 200
-without re-processing anything.
+from server time is rejected with 401 and changes nothing — not even
+a stored event, because an untrusted payload must not be able to
+block the real event with its event_id. Every verified event is
+stored in `webhook_events` under its unique `event_id` and never
+deleted; a repeat of the same event returns 200 without
+re-processing anything.
 
 On a successful webhook, in one transaction, the booking goes
 HELD -> PAID, its seats HELD -> PAID, the payment goes
 PENDING -> SUCCEEDED, and a ticket job is queued on BullMQ (queue
 `tickets`). Ticket creation is idempotent — one ticket per booking
-seat, enforced by the UNIQUE on `tickets.booking_seat_id`. If the
-webhook amount does not match the booking's payable, the payment is
-marked FAILED with the reason `AMOUNT_MISMATCH` and the booking
-stays HELD, so an organizer can see why it did not confirm on
-`GET /bookings/:id`.
+seat, enforced by the UNIQUE on `tickets.booking_seat_id` — so a
+job can safely run twice. If the webhook amount does not match the
+booking's payable, the payment is marked FAILED with the reason
+`AMOUNT_MISMATCH` and the booking stays HELD, so an organizer can
+see why it did not confirm on `GET /bookings/:id`.
 
 Two decisions, in short. D3: if the webhook arrives after the hold
 expired (more than 8 minutes), and the seats are still free, the
@@ -171,7 +216,8 @@ Run the tests from `apps/api`:
 ```bash
 npm test                          # unit tests only (no database needed)
 DATABASE_URL=postgres://concert:concert@localhost:5433/concert \
-REDIS_URL=redis://localhost:6380 WEBHOOK_SECRET=test-webhook-secret \
+REDIS_URL=redis://localhost:6380 \
+WEBHOOK_SECRET=test-webhook-secret \
 npm test -- payments.integration
 ```
 
@@ -219,13 +265,152 @@ check the ticket codes; cancel a booking and check the refund
 and that the seats go back on sale; as the organizer, check the
 dashboard (seats sold, revenue, email search, pagination).
 
+## Step 7 — reports (200,000 bookings)
+
+`npm run seed:big` (in `apps/api`) creates a separate load-test
+event, "Load Test Concert", with 200,000 seats and 200,000 PAID
+bookings spread over 30 days, plus ~2% partial refunds. It is a
+separate event, so the real concert is untouched. It deletes any
+earlier load-test event first, so re-running it is safe.
+`BIG_COUNT=1000 BIG_DAYS=7 npm run seed:big` seeds a smaller run
+with the same code. The full seed took 90.3s on the PC
+(200,000 bookings, 200,000 seats, 3,984 refunds, 26 Dec 2026);
+see `PERFORMANCE.md`.
+
+Report endpoint (organizer only — anyone else gets 403, including
+another organizer):
+
+```
+GET /events/:eventId/reports?from=2026-11-01&to=2026-11-30&q=&status=PAID&cursor=
+```
+
+It returns revenue + bookings per business day in Asia/Dhaka
+(empty days included with zeros), seats sold + occupancy per
+section, refunds (count and total, per day), and the booking list
+with email search, status filter and keyset pagination (cursor,
+never OFFSET — see C4 in `PERFORMANCE.md`). A booking counts as
+a sale on its creation day when it was paid for (PAID,
+PARTIALLY_REFUNDED or REFUNDED); money given back is listed
+under refunds, not netted off revenue. The organizer dashboard
+page has a Reports section with a date range, the per-day and
+per-section tables, and the booking list.
+
+Every report endpoint must answer in under 300 ms on the 200k
+dataset. The queries are single aggregates (see
+`PERFORMANCE.md` for the SQL and the `EXPLAIN ANALYZE` commands
+to run on the PC). Indexes added in migration
+`0004_report_indexes`: `bookings (event_id, status, created_at)`,
+`booking_seats (status, seat_id)`, `refunds (created_at)`.
+
+`npm install` in `apps/api` regenerates the Prisma client
+automatically (a `postinstall` script runs `prisma generate`),
+so a schema change can no longer leave a stale client behind
+after install.
+
+Verify on the PC, from `apps/api`:
+
+```bash
+npm install
+npx prisma generate
+docker compose up --build -d
+docker compose exec api npx prisma migrate deploy
+docker compose exec api npm run db:seed
+docker compose exec api npm run seed:big
+DATABASE_URL=postgres://concert:concert@localhost:5433/concert npm test -- reports.integration
+```
+
+The integration tests need a live Postgres with the seed applied
+(and the seedBig small-count run inside them). Without
+`DATABASE_URL` they are skipped. Fill the before/after
+`EXPLAIN ANALYZE` numbers in `PERFORMANCE.md` from that PC run.
+
+## Step 8 — docs and CI
+
+`DECISIONS.md` (D1–D7, C1–C4), `ANSWERS.md` (Q1–Q7, Appendix B
+bookings B1–B6), `REVIEW.md` (19 problems found by reading the
+code, serious first), `PERFORMANCE.md` (seed time measured,
+EXPLAIN tables to be filled from the PC run). GitHub Actions
+runs on every push and pull request (`.github/workflows/ci.yml`):
+install, Prisma generate, API build, API unit tests, web type
+check and web build. The integration suites skip in CI without
+`DATABASE_URL` — that is expected; they run on the PC with a
+live database (see "How to verify").
+
+Part E, closed in this step: `POST /holds` is rate-limited to
+30 attempts a minute per account
+(`apps/api/src/holds/hold-rate-limit.guard.ts`, unit-tested),
+returning 429 past the limit. The limit is in-memory per API
+instance; with several instances it would have to live in
+Redis. Still open from Part E: access tokens are valid for 7
+days with no refresh flow — see REVIEW.md 2.
+
+## How to verify
+
+On the PC, from the repo root (Git Bash):
+
+```bash
+docker compose up --build -d
+docker compose exec api npx prisma migrate deploy
+docker compose exec api npm run db:seed
+```
+
+Unit tests plus the production builds (no database needed):
+
+```bash
+cd apps/api && npm test
+cd ../web && npx tsc --noEmit && npm run build
+```
+
+Integration tests (live Postgres; `seed:big` first for the
+reports suite, so the load-test event exists):
+
+```bash
+cd apps/api
+DATABASE_URL=postgres://concert:concert@localhost:5433/concert npm test -- holds.integration
+DATABASE_URL=postgres://concert:concert@localhost:5433/concert REDIS_URL=redis://localhost:6380 WEBHOOK_SECRET=test-webhook-secret npm test -- payments.integration
+docker compose exec api npm run seed:big
+DATABASE_URL=postgres://concert:concert@localhost:5433/concert npm test -- reports.integration
+```
+
+Live browser checks (http://localhost:3000): sign in as
+`customer@example.com` / `changeme`; hold seats and check the
+countdown survives a refresh; pay through the gateway and check
+the ticket codes; open the same event in a second browser as
+the other account and take a seat there — it must show on the
+first map within about a second; drop the connection briefly
+and check the "Reconnecting…" notice and snapshot refresh; as
+`organizer@example.com` / `changeme`, check the dashboard and
+its Reports section (date range, per-day table, occupancy,
+email search, pagination); cancel a booking and check the
+refund and that the seats go back on sale.
+
+## Still to check / known gaps
+
+- The `EXPLAIN ANALYZE` before/after tables in
+  `PERFORMANCE.md` are still blank — fill them from the PC run
+  (the commands are in that file). The under-300 ms target for
+  the report endpoints is unverified until then.
+- The reports integration re-run after the Dhaka-local-time
+  seed fix (Step 7) — `seed:big`, then the reports command
+  above.
+- Live browser checks still open: second-browser live update,
+  reconnect, organizer dashboard reports, cancel/refund.
+- Known gaps, with the fix for each, are in REVIEW.md. The
+  biggest three: access tokens last 7 days (item 2), refunds
+  are recorded but never executed (item 4), and a ticket job
+  is lost if Redis is down when the payment confirms (item 5).
+- Build time was not logged during the work, so no hours
+  figure is given here rather than an invented one.
+
 ## Project layout
 
 - `apps/api` — NestJS API and worker
 - `apps/web` — Next.js frontend
+- `DECISIONS.md`, `ANSWERS.md`, `REVIEW.md`, `PERFORMANCE.md` — docs
 
 ## Status
 
-Work in progress. Steps 1–6 done: skeleton, database and seed,
-pricing engine, auth and seat holds, payments and tickets, live
-seat map and UI. Next: reports (200k bookings).
+Done: skeleton, database and seed, pricing engine, auth and
+seat holds, payments and tickets, live seat map and UI, reports
+(200k bookings), docs and CI. Submission deadline: 28 Dec 2026,
+12:00 PM Asia/Dhaka.
