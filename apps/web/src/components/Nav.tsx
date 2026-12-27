@@ -33,11 +33,11 @@ export default function Nav() {
           <>
             <Link href="/bookings">My bookings</Link>
             {me.role === "ORGANIZER" && <Link href="/dashboard">Organizer dashboard</Link>}
-            <span className="ml-auto text-sm text-slate-300">{me.email}</span>
+            <span className="ml-auto hidden text-sm text-slate-300 sm:inline">{me.email}</span>
             <button
               type="button"
               onClick={logout}
-              className="btn-secondary"
+              className="btn-header"
             >
               Sign out
             </button>

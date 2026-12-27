@@ -111,6 +111,25 @@ export type ReportData = {
   nextCursor: string | null;
 };
 
+export function bookingStatusPill(status: string): string {
+  switch (status) {
+    case "PAID":
+      return "pill pill-paid";
+    case "HELD":
+      return "pill pill-held";
+    case "CANCELLED":
+      return "pill pill-cancelled";
+    case "EXPIRED":
+      return "pill pill-expired";
+    case "REFUNDED":
+      return "pill pill-refunded";
+    case "PARTIALLY_REFUNDED":
+      return "pill pill-partially-refunded";
+    default:
+      return "pill pill-cancelled";
+  }
+}
+
 export function failureReasonText(reason: string | null | undefined): string {
   switch (reason) {
     case "AMOUNT_MISMATCH":

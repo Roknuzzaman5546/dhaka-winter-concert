@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, apiGet, apiPost } from "@/lib/api";
 import { formatBdt } from "@/lib/money";
-import { failureReasonText, type Booking } from "@/lib/types";
+import { bookingStatusPill, failureReasonText, type Booking } from "@/lib/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
@@ -184,8 +184,8 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
   return (
     <div>
       <h1 className="text-2xl font-bold">{booking.eventName}</h1>
-      <p className="mt-1 text-slate-700">
-        Booking {booking.bookingId} — status: <strong>{booking.status}</strong>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-slate-700">
+        Booking {booking.bookingId} <span className={bookingStatusPill(booking.status)}>{booking.status}</span>
       </p>
 
       {notice && (
@@ -195,9 +195,10 @@ export default function BookingDetailPage({ params }: { params: { id: string } }
       )}
 
       {isHeld && !showExpired && remainingMs !== null && (
-        <p role="timer" className="mt-4 alert alert-warn">
-          Your hold ends in {formatCountdown(remainingMs)}. Pay before then or the seats go back on sale.
-        </p>
+        <div role="timer" className="mt-4 alert alert-warn">
+          <p className="text-2xl font-bold tabular-nums">{formatCountdown(remainingMs)}</p>
+          <p className="mt-1 text-sm">left on your hold. Pay before then or the seats go back on sale.</p>
+        </div>
       )}
 
       {isHeld && showExpired && (

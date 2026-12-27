@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, apiGet } from "@/lib/api";
 import { formatBdt } from "@/lib/money";
-import type { DashboardData, EventItem, Me, ReportData } from "@/lib/types";
+import { bookingStatusPill, type DashboardData, type EventItem, type Me, type ReportData } from "@/lib/types";
 
 function defaultRange(): { from: string; to: string } {
   const to = new Date();
@@ -261,9 +261,12 @@ export default function DashboardPage() {
             <ul className="mt-4 space-y-3">
               {data.bookings.map((booking) => (
                 <li key={booking.bookingId} className="card card-compact">
-                  <p className="font-medium text-slate-900">{booking.customerEmail}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium text-slate-900">{booking.customerEmail}</p>
+                    <span className={bookingStatusPill(booking.status)}>{booking.status}</span>
+                  </div>
                   <p className="mt-1 text-slate-700">
-                    {booking.seats.join(", ")} — {booking.status} — {formatBdt(booking.payablePoisha)}
+                    {booking.seats.join(", ")} — {formatBdt(booking.payablePoisha)}
                   </p>
                   <p className="text-sm text-slate-600">
                     {new Date(booking.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })}
@@ -397,55 +400,69 @@ export default function DashboardPage() {
               </div>
 
               <h3 className="mt-8 text-base font-semibold">Revenue per day (Asia/Dhaka)</h3>
-              <table className="mt-3 w-full border-collapse rounded-lg bg-white text-left shadow-sm">
-                <thead className="bg-slate-50">
-                  <tr className="border-b border-slate-200">
-                    <th className="px-3 py-2">Day</th>
-                    <th className="px-3 py-2">Bookings</th>
-                    <th className="px-3 py-2">Revenue</th>
-                    <th className="px-3 py-2">Refunds</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.perDay.map((day) => {
-                    const refund = report.refunds.perDay.find((d) => d.date === day.date);
-                    return (
-                      <tr key={day.date} className="border-b border-slate-100">
-                        <td className="px-3 py-2">{day.date}</td>
-                        <td className="px-3 py-2">{day.bookings}</td>
-                        <td className="px-3 py-2">{formatBdt(day.revenuePoisha)}</td>
-                        <td className="px-3 py-2">
-                          {refund && refund.count > 0
-                            ? `${refund.count} — ${formatBdt(refund.totalPoisha)}`
-                            : "—"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="mt-3 overflow-x-auto">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Day</th>
+                      <th>Bookings</th>
+                      <th>Revenue</th>
+                      <th>Refunds</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.perDay.map((day) => {
+                      const refund = report.refunds.perDay.find((d) => d.date === day.date);
+                      return (
+                        <tr key={day.date}>
+                          <td>{day.date}</td>
+                          <td>{day.bookings}</td>
+                          <td>{formatBdt(day.revenuePoisha)}</td>
+                          <td>
+                            {refund && refund.count > 0
+                              ? `${refund.count} — ${formatBdt(refund.totalPoisha)}`
+                              : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
               <h3 className="mt-8 text-base font-semibold">Seats sold per section</h3>
-              <table className="mt-3 w-full border-collapse rounded-lg bg-white text-left shadow-sm">
-                <thead className="bg-slate-50">
-                  <tr className="border-b border-slate-200">
-                    <th className="px-3 py-2">Section</th>
-                    <th className="px-3 py-2">Sold</th>
-                    <th className="px-3 py-2">Total</th>
-                    <th className="px-3 py-2">Occupancy</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.perSection.map((section) => (
-                    <tr key={section.section} className="border-b border-slate-100">
-                      <td className="px-3 py-2">{section.section}</td>
-                      <td className="px-3 py-2">{section.seatsSold}</td>
-                      <td className="px-3 py-2">{section.totalSeats}</td>
-                      <td className="px-3 py-2">{section.occupancyPercent}%</td>
+              <div className="mt-3 overflow-x-auto">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Section</th>
+                      <th>Sold</th>
+                      <th>Total</th>
+                      <th>Occupancy</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {report.perSection.map((section) => (
+                      <tr key={section.section}>
+                        <td>{section.section}</td>
+                        <td>{section.seatsSold}</td>
+                        <td>{section.totalSeats}</td>
+                        <td>
+                          <span className="flex items-center gap-2">
+                            <span className="occupancy-track w-24">
+                              <span
+                                className="occupancy-fill block"
+                                style={{ width: `${Math.min(100, section.occupancyPercent)}%` }}
+                              />
+                            </span>
+                            {section.occupancyPercent}%
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
               <h3 className="mt-8 text-base font-semibold">Report bookings</h3>
               {report.bookings.length === 0 && (
@@ -455,9 +472,12 @@ export default function DashboardPage() {
                 <ul className="mt-4 space-y-3">
                   {report.bookings.map((booking) => (
                     <li key={booking.bookingId} className="card card-compact">
-                      <p className="font-medium text-slate-900">{booking.customerEmail}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-medium text-slate-900">{booking.customerEmail}</p>
+                        <span className={bookingStatusPill(booking.status)}>{booking.status}</span>
+                      </div>
                       <p className="mt-1 text-slate-700">
-                        {booking.seats.join(", ")} — {booking.status} — {formatBdt(booking.payablePoisha)}
+                        {booking.seats.join(", ")} — {formatBdt(booking.payablePoisha)}
                       </p>
                       <p className="text-sm text-slate-600">
                         {new Date(booking.createdAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })}

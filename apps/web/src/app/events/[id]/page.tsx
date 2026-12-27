@@ -21,6 +21,25 @@ function seatMark(status: string, heldByMe: boolean, selected: boolean): string 
   return "";
 }
 
+function seatClass(status: string, heldByMe: boolean, selected: boolean): string {
+  if (selected) return "seat seat-selected";
+  if (status === "PAID") return "seat seat-sold";
+  if (status === "HELD") return "seat seat-held";
+  return "seat seat-free";
+}
+
+function formatEventDate(startsAt: string): string {
+  return new Date(startsAt).toLocaleString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Dhaka",
+  });
+}
+
 export default function SeatMapPage() {
   const params = useParams<{ id: string }>();
   const eventId = params.id;
@@ -238,7 +257,15 @@ export default function SeatMapPage() {
   if (loading) {
     return (
       <div>
-        <h1 className="text-2xl font-bold">Seat map</h1>
+        <div className="hero">
+          <div className="skeleton h-8 w-2/3" />
+          <div className="skeleton mt-3 h-4 w-1/2" />
+        </div>
+        <div className="mt-6 space-y-3">
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-3/4" />
+        </div>
         <p className="mt-4 text-slate-600">Loading the seat map…</p>
       </div>
     );
@@ -261,15 +288,38 @@ export default function SeatMapPage() {
     new Set(visibleSections.flatMap((s) => s.rows.map((r) => r.name))),
   );
   const visibleRows = rowFilter === "ALL" ? rowNames : rowNames.filter((r) => r === rowFilter);
-  const totalFree = sections.flatMap((s) => s.rows).flatMap((r) => r.seats).filter((s) => s.status === "FREE").length;
+  const allSeats = sections.flatMap((s) => s.rows).flatMap((r) => r.seats);
+  const totalFree = allSeats.filter((s) => s.status === "FREE").length;
+  const totalSeats = allSeats.length;
+  const prices = sections.map((s) => s.pricePoisha);
+  const minPrice = Math.min(...prices);
+  const maxPrice = Math.max(...prices);
 
   return (
-    <div>
-      <h1 className="text-2xl font-bold">{snapshot.eventName}</h1>
-      <p className="mt-1 text-slate-700">
-        {new Date(snapshot.startsAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })} — {totalFree} seats still
-        free. Select up to {MAX_SEATS} seats.
-      </p>
+    <div className="pb-24 lg:pb-0">
+      <div className="hero">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold sm:text-3xl">{snapshot.eventName}</h1>
+            <p className="hero-sub mt-2">{formatEventDate(snapshot.startsAt)} (Dhaka time)</p>
+          </div>
+          {!reconnecting && connected && (
+            <span className="live-pill">
+              <span className="live-dot" aria-hidden="true" />
+              Live
+            </span>
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          <span className="hero-sub">
+            <strong className="text-white">{totalFree}</strong> of {totalSeats} seats still free
+          </span>
+          <span className="hero-sub">
+            {minPrice === maxPrice ? formatBdt(minPrice) : `${formatBdt(minPrice)} – ${formatBdt(maxPrice)}`} per seat
+          </span>
+          <span className="hero-sub">Select up to {MAX_SEATS} seats</span>
+        </div>
+      </div>
 
       {reconnecting && (
         <p role="status" className="mt-4 alert alert-warn">
@@ -306,7 +356,7 @@ export default function SeatMapPage() {
         </p>
       )}
 
-      <div className="mt-6 flex flex-wrap gap-4">
+      <div className="card mt-6 flex flex-wrap items-end gap-4">
         <div>
           <label htmlFor="section-filter" className="block text-sm font-medium">
             Section
@@ -346,95 +396,114 @@ export default function SeatMapPage() {
             ))}
           </select>
         </div>
+        <div className="ml-auto flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-700" aria-label="Seat legend">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="seat seat-free min-h-[24px] min-w-[24px] p-0 text-xs shadow-none">1</span> Free
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="seat seat-held min-h-[24px] min-w-[24px] p-0 text-xs shadow-none">H</span> Held
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="seat seat-sold min-h-[24px] min-w-[24px] p-0 text-xs shadow-none">X</span> Sold
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="seat seat-selected min-h-[24px] min-w-[24px] p-0 text-xs shadow-none">✓</span> Selected
+          </span>
+        </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-4 text-sm text-slate-700" aria-label="Seat legend">
-        <span>
-          <span className="inline-block min-h-[24px] min-w-[24px] rounded border border-slate-400 bg-white text-center">1</span>{" "}
-          Free
-        </span>
-        <span>
-          <span className="inline-block min-h-[24px] min-w-[24px] rounded border border-amber-600 bg-amber-100 text-center">H</span>{" "}
-          Held
-        </span>
-        <span>
-          <span className="inline-block min-h-[24px] min-w-[24px] rounded border border-slate-500 bg-slate-300 text-center">X</span>{" "}
-          Sold
-        </span>
-        <span>
-          <span className="inline-block min-h-[24px] min-w-[24px] rounded border border-amber-700 bg-amber-600 text-center text-white">✓</span>{" "}
-          Selected
-        </span>
+      <div className="stage-bar" aria-hidden="true">
+        STAGE
       </div>
 
       <div className="mt-6 lg:flex lg:gap-8">
         <div ref={mapRef} className="min-w-0 flex-1">
-          {visibleSections.map((section) => (
-            <section key={section.name} className="mb-8" aria-label={`Section ${section.name}`}>
-              <h2 className="text-lg font-semibold">
-                {section.name} — {formatBdt(section.pricePoisha)} per seat
-              </h2>
-              {section.rows
-                .filter((row) => visibleRows.includes(row.name))
-                .map((row) => (
-                  <div key={row.name} className="mt-3">
-                    <p className="mb-1 text-sm font-medium text-slate-700">Row {row.name}</p>
-                    <div className="flex flex-wrap gap-2" role="group" aria-label={`Row ${row.name}`}>
-                      {row.seats.map((seat, index) => {
-                        const isSelected = selected.includes(seat.label);
-                        const unavailable = seat.status === "PAID" || (seat.status === "HELD" && !seat.heldByMe);
-                        const label = isSelected
-                          ? `${seat.label}, selected`
-                          : seat.status === "PAID"
-                            ? `${seat.label}, sold`
-                            : seat.status === "HELD"
-                              ? seat.heldByMe
-                                ? `${seat.label}, held by you`
-                                : `${seat.label}, held`
-                              : `${seat.label}, free`;
-                        return (
-                          <button
-                            key={seat.label}
-                            type="button"
-                            data-row={row.name}
-                            data-label={seat.label}
-                            disabled={unavailable}
-                            aria-label={label}
-                            aria-pressed={isSelected}
-                            onClick={() => toggleSeat(seat.label, seat.status, seat.heldByMe)}
-                            onKeyDown={(e) => onSeatKeyDown(e, row.name, index)}
-                            className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded border px-2 py-2 text-sm font-medium ${
-                              isSelected
-                                ? "border-amber-700 bg-amber-600 text-white"
-                                : seat.status === "PAID"
-                                  ? "border-slate-500 bg-slate-300 text-slate-600"
-                                  : seat.status === "HELD"
-                                    ? "border-amber-600 bg-amber-100 text-amber-900"
-                                    : "border-slate-400 bg-white text-slate-900 hover:border-amber-600 hover:bg-amber-50"
-                            }`}
-                          >
-                            {seatMark(seat.status, seat.heldByMe, isSelected) || seat.number}
-                            <span className="sr-only">{isSelected ? " Selected" : ""}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-            </section>
-          ))}
+          {visibleSections.map((section) => {
+            const sectionFree = section.rows.flatMap((r) => r.seats).filter((s) => s.status === "FREE").length;
+            const sectionTotal = section.rows.flatMap((r) => r.seats).length;
+            return (
+              <section key={section.name} className="card mb-6" aria-label={`Section ${section.name}`}>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-lg font-semibold">
+                    {section.name} — {formatBdt(section.pricePoisha)} per seat
+                  </h2>
+                  <span className="text-sm text-slate-600">
+                    {sectionFree} of {sectionTotal} free
+                  </span>
+                </div>
+                {section.rows
+                  .filter((row) => visibleRows.includes(row.name))
+                  .map((row) => {
+                    const aisleAfter = Math.floor(row.seats.length / 2);
+                    return (
+                      <div key={row.name} className="mt-4">
+                        <p className="mb-2 text-sm font-medium text-slate-700">Row {row.name}</p>
+                        <div className="flex flex-wrap gap-2" role="group" aria-label={`Row ${row.name}`}>
+                          {row.seats.map((seat, index) => {
+                            const isSelected = selected.includes(seat.label);
+                            const unavailable = seat.status === "PAID" || (seat.status === "HELD" && !seat.heldByMe);
+                            const label = isSelected
+                              ? `${seat.label}, selected`
+                              : seat.status === "PAID"
+                                ? `${seat.label}, sold`
+                                : seat.status === "HELD"
+                                  ? seat.heldByMe
+                                    ? `${seat.label}, held by you`
+                                    : `${seat.label}, held`
+                                  : `${seat.label}, free`;
+                            return (
+                              <span key={seat.label} className="contents">
+                                {index === aisleAfter && <span className="seat-aisle" aria-hidden="true" />}
+                                <button
+                                  type="button"
+                                  data-row={row.name}
+                                  data-label={seat.label}
+                                  disabled={unavailable}
+                                  aria-label={label}
+                                  aria-pressed={isSelected}
+                                  onClick={() => toggleSeat(seat.label, seat.status, seat.heldByMe)}
+                                  onKeyDown={(e) => onSeatKeyDown(e, row.name, index)}
+                                  className={seatClass(seat.status, seat.heldByMe, isSelected)}
+                                >
+                                  {seatMark(seat.status, seat.heldByMe, isSelected) || seat.number}
+                                  <span className="sr-only">{isSelected ? " Selected" : ""}</span>
+                                </button>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </section>
+            );
+          })}
           {visibleSections.length === 0 && <p className="text-slate-600">No seats match this filter.</p>}
         </div>
 
-        <aside className="card mt-6 w-full shrink-0 lg:mt-0 lg:w-80" aria-label="Your selection">
+        <aside className="card mt-6 w-full shrink-0 self-start lg:sticky lg:top-6 lg:mt-0 lg:w-80" aria-label="Your selection">
           <h2 className="text-lg font-semibold">Your selection</h2>
           {selected.length === 0 ? (
             <p className="mt-2 text-slate-600">No seats selected yet. Tap a seat on the map to add it.</p>
           ) : (
             <>
-              <p className="mt-2 text-slate-700">
-                Selected: {[...selected].sort().join(", ")}
-              </p>
+              <ul className="mt-3 flex flex-wrap gap-2" aria-label="Selected seats">
+                {[...selected].sort().map((label) => (
+                  <li key={label} className="seat-chip">
+                    {label}
+                    {preview?.netPricesPoisha[label] !== undefined && (
+                      <span className="font-normal">{formatBdt(preview.netPricesPoisha[label])}</span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Remove seat ${label}`}
+                      onClick={() => setSelected((prev) => prev.filter((s) => s !== label))}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
               <div className="mt-4">
                 <label htmlFor="coupon" className="block text-sm font-medium">
                   Coupon code (optional)
@@ -509,6 +578,28 @@ export default function SeatMapPage() {
           )}
         </aside>
       </div>
+
+      {selected.length > 0 && (
+        <div className="sticky-summary lg:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm">
+              <strong>
+                {selected.length} seat{selected.length > 1 ? "s" : ""}
+              </strong>
+              {preview && <span className="text-slate-700"> — {formatBdt(preview.payablePoisha)}</span>}
+              {previewLoading && <span className="text-slate-600"> — working out the price…</span>}
+            </p>
+            <button
+              type="button"
+              onClick={holdSeats}
+              disabled={holding}
+              className="btn-primary"
+            >
+              {holding ? "Holding…" : "Hold seats"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

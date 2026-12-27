@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, apiGet } from "@/lib/api";
 import { formatBdt } from "@/lib/money";
-import { failureReasonText, type Booking } from "@/lib/types";
+import { bookingStatusPill, failureReasonText, type Booking } from "@/lib/types";
 
 export default function MyBookingsPage() {
   const [bookings, setBookings] = useState<Booking[] | null>(null);
@@ -56,12 +56,13 @@ export default function MyBookingsPage() {
           const failed = booking.payments.find((p) => p.status === "FAILED");
           return (
             <li key={booking.bookingId} className="card">
-              <h2 className="text-lg font-semibold text-slate-900">
-                <Link href={`/bookings/${booking.bookingId}`}>{booking.eventName}</Link>
-              </h2>
-              <p className="mt-1 text-slate-700">
-                Status: <strong>{booking.status}</strong> — {formatBdt(booking.payablePoisha)}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-semibold text-slate-900">
+                  <Link href={`/bookings/${booking.bookingId}`}>{booking.eventName}</Link>
+                </h2>
+                <span className={bookingStatusPill(booking.status)}>{booking.status}</span>
+              </div>
+              <p className="mt-1 text-slate-700">{formatBdt(booking.payablePoisha)}</p>
               <p className="mt-1 text-slate-700">
                 Seats: {booking.seats.map((s) => s.label).join(", ")}
               </p>

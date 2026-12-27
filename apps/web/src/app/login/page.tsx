@@ -29,8 +29,20 @@ export default function LoginPage() {
 
   return (
     <div className="card mx-auto max-w-md p-6">
-      <h1 className="text-2xl font-bold">Sign in</h1>
-      <p className="mt-1 text-sm text-slate-600">Sign in to book seats for the Dhaka Winter Concert.</p>
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex h-11 w-11 items-center justify-center rounded-lg text-lg font-bold text-white"
+          style={{ backgroundColor: "var(--navy)" }}
+        >
+          DW
+        </span>
+        <div>
+          <h1 className="text-2xl font-bold">Sign in</h1>
+          <p className="text-sm text-slate-600">Dhaka Winter Concert</p>
+        </div>
+      </div>
+      <p className="mt-4 text-sm text-slate-600">Sign in to book seats for the Dhaka Winter Concert.</p>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <div>
           <label htmlFor="email" className="block text-sm font-medium">
@@ -73,13 +85,11 @@ export default function LoginPage() {
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
-      <p className="mt-6 text-sm text-slate-600">
-        Test accounts (password: changeme):
-        <br />
-        Customer: customer@example.com
-        <br />
-        Organizer: organizer@example.com
-      </p>
+      <div className="mt-6 alert alert-info text-sm">
+        <p className="font-medium">Test accounts (password: changeme)</p>
+        <p className="mt-1">Customer: customer@example.com</p>
+        <p>Organizer: organizer@example.com</p>
+      </div>
     </div>
   );
 }
