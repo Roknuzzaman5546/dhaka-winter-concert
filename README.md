@@ -423,8 +423,8 @@ refund and that the seats go back on sale.
   (item 4), and a ticket job is lost if Redis is down when the
   payment confirms (item 5). The 7-day access token (item 2)
   is fixed — see "Step 8" above.
-- Build time was not logged during the work, so no hours
-  figure is given here rather than an invented one.
+- Build time was not precisely logged during the work; the
+  author estimates about 18 hours.
 
 ## Project layout
 
