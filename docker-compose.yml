@@ -24,6 +24,9 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    # On start the entrypoint applies migrations and seeds the venue,
+    # event and test accounts, so a fresh clone needs no extra steps.
+    entrypoint: ["sh", "/app/docker-entrypoint.sh"]
     environment:
       DATABASE_URL: postgres://concert:concert@db:5432/concert
       REDIS_URL: redis://redis:6379

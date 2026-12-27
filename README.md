@@ -357,10 +357,22 @@ REVIEW.md 2).
 
 ## How to verify
 
-On the PC, from the repo root (Git Bash):
+On the PC, from the repo root (Git Bash), one command is enough —
+the API container applies migrations and seeds the venue, event,
+seats and test accounts on start
+(`apps/api/docker-entrypoint.sh`; the seed is all upserts, so
+re-running it on restart changes nothing):
 
 ```bash
 docker compose up --build -d
+```
+
+Then open http://localhost:3000 and sign in as
+`customer@example.com` / `changeme` or `organizer@example.com` /
+`changeme`. The two steps above can also be run by hand if ever
+needed:
+
+```bash
 docker compose exec api npx prisma migrate deploy
 docker compose exec api npm run db:seed
 ```
